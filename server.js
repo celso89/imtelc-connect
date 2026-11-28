@@ -51,6 +51,31 @@ app.post('/api/dm/:id',auth,act,wrap(async(req,res)=>{const id=+req.params.id,x=
  const [d]=await q('insert into dms(from_id,to_id,body) values($1,$2,$3) returning id,from_id,to_id,body,created_at',[req.u.id,id,x]);
  io.to('u'+id).to('u'+req.u.id).emit('dm',d);res.json({})}));
 
+/* ── Novo: estados, apagar sms e temporárias (tabelas status e chat_timers no Neon) ── */
+const isAdm=u=>u.role==='admin';
+app.get('/api/status',auth,wrap(async(req,res)=>res.json(await q("select s.id,s.user_id,u.name,s.body,s.created_at from status s join users u on u.id=s.user_id where s.created_at>now()-interval '24 hours' and u.status<>'suspenso' order by s.created_at desc"))));
+app.post('/api/status',auth,act,wrap(async(req,res)=>{const x=clean(req.body&&req.body.body,140);if(!x)return res.status(400).json({e:'Escreve algo.'});
+ await q('insert into status(user_id,body) values($1,$2) on conflict(user_id) do update set body=excluded.body,created_at=now()',[req.u.id,x]);io.emit('status');res.json({})}));
+app.delete('/api/status',auth,wrap(async(req,res)=>{await q('delete from status where user_id=$1',[req.u.id]);io.emit('status');res.json({})}));
+const delGlobal=wrap(async(req,res)=>{const r=await q('delete from messages where id=$1 and (user_id=$2 or $3::boolean) returning id',[+req.params.id,req.u.id,isAdm(req.u)]);
+ if(!r.length)return res.status(403).json({e:'Não podes apagar esta mensagem.'});io.emit('del',r[0].id);res.json({})});
+app.delete('/api/message/:id',auth,delGlobal);app.delete('/api/admin/message/:id',auth,delGlobal);
+app.delete('/api/dm/:id',auth,wrap(async(req,res)=>{const r=await q('delete from dms where id=$1 and from_id=$2 returning id,to_id',[+req.params.id,req.u.id]);
+ if(!r.length)return res.status(403).json({e:'Só podes apagar as tuas mensagens.'});io.to('u'+r[0].to_id).to('u'+req.u.id).emit('deldm',r[0].id);res.json({})}));
+const pr=(req,res)=>{if(req.params.peer==='g')return[0,0];const p=+req.params.peer;if(!Number.isInteger(p)||p<1){res.status(400).json({e:'Conversa inválida.'});return null}return[Math.min(p,req.u.id),Math.max(p,req.u.id)]};
+app.get('/api/timer/:peer',auth,wrap(async(req,res)=>{const k=pr(req,res);if(!k)return;
+ const [r]=await q('select secs,(extract(epoch from since)*1000)::bigint as since from chat_timers where user_a=$1 and user_b=$2',k);res.json(r||{secs:0,since:0})}));
+app.put('/api/timer/:peer',auth,act,wrap(async(req,res)=>{const k=pr(req,res);if(!k)return;
+ if(req.params.peer==='g'&&!isAdm(req.u))return res.status(403).json({e:'Só o admin muda o chat colectivo.'});
+ const s=[0,300,3600,86400,604800].includes(+(req.body&&req.body.secs))?+req.body.secs:0;
+ if(!s)await q('delete from chat_timers where user_a=$1 and user_b=$2',k);
+ else await q('insert into chat_timers(user_a,user_b,secs,since) values($1,$2,$3,now()) on conflict(user_a,user_b) do update set secs=excluded.secs,since=now()',[...k,s]);
+ res.json({})}));
+setInterval(async()=>{try{
+ (await q("delete from messages m using chat_timers t where t.user_a=0 and t.user_b=0 and t.secs>0 and m.created_at>=t.since and m.created_at<now()-make_interval(secs=>t.secs) returning m.id")).forEach(x=>io.emit('del',x.id));
+ (await q("delete from dms d using chat_timers t where t.user_a=least(d.from_id,d.to_id) and t.user_b=greatest(d.from_id,d.to_id) and t.secs>0 and d.created_at>=t.since and d.created_at<now()-make_interval(secs=>t.secs) returning d.id,d.from_id,d.to_id")).forEach(x=>io.to('u'+x.from_id).to('u'+x.to_id).emit('deldm',x.id));
+ await q("delete from status where created_at<now()-interval '24 hours'")}catch(e){console.error('limpeza',e.message)}},30000);
+
 io.use(async(s,n)=>{try{const {id}=jwt.verify(s.handshake.auth.token,SECRET),[u]=await q('select id,status from users where id=$1',[id]);if(!u||u.status==='suspenso')throw 0;s.uid=id;n()}catch{n(new Error('auth'))}});
 io.on('connection',s=>{s.join('u'+s.uid);io.emit('online',io.engine.clientsCount);let last=0;
  s.on('msg',async t=>{try{const x=clean(t,300);if(!x||Date.now()-last<700)return;last=Date.now();
