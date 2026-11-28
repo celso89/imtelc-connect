@@ -23,14 +23,9 @@ button,input,select,textarea{font:inherit;color:inherit}
 input,select,textarea{width:100%;padding:10px 12px;border:1px solid var(--l);border-radius:10px;background:var(--bg);margin:4px 0 10px;transition:border-color .15s,box-shadow .15s}
 input:focus,select:focus,textarea:focus{border-color:var(--v2);box-shadow:0 0 0 3px rgba(163,32,63,.15)}
 label{font-size:14px;color:var(--m)}
-.b{background:var(--v);color:#fff;border:0;border-radius:10px;padding:10px 16px;font-weight:600;cursor:pointer;transition:background .15s,transform .1s}
-.b:hover{background:var(--v2)}
-.b:active{transform:scale(.97)}
-.b:disabled{opacity:.5;cursor:not-allowed;transform:none}
-.b.s{background:transparent;color:var(--v2);border:1px solid var(--v2)}
-.b.s:hover{background:rgba(163,32,63,.08)}
-.b.r{background:#b3261e}.b.sm{padding:6px 10px;font-size:14px}
-@media (prefers-color-scheme:dark){.b.s{color:var(--o);border-color:var(--o)}.b.s:hover{background:rgba(227,195,106,.1)}}
+.b{background:var(--v);color:#fff;border:0;border-radius:10px;padding:10px 16px;font-weight:600;cursor:pointer}
+.b.s{background:transparent;color:var(--v2);border:1px solid var(--v2)}.b.r{background:#b3261e}.b.sm{padding:6px 10px;font-size:14px}
+@media (prefers-color-scheme:dark){.b.s{color:var(--o);border-color:var(--o)}}
 :focus-visible{outline:3px solid var(--o);outline-offset:2px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{margin:0}
 .chip{background:var(--l);border-radius:99px;padding:2px 10px;font-size:13px}
@@ -44,12 +39,20 @@ nav button.on::after{content:'';position:absolute;top:0;left:50%;transform:trans
 .hero svg{width:120px;height:144px}.hero p{color:#f3d9de;margin:6px 0 0}
 #modal{position:fixed;inset:0;background:#000a;display:none;place-items:center;z-index:9;padding:16px;overscroll-behavior:contain}
 #modal.on{display:grid}#modal .card{max-width:340px;width:100%;text-align:center;margin:0;animation:mpop .18s ease}
+#modal.wide .card{max-width:460px}
 @keyframes mpop{from{transform:scale(.96);opacity:0}to{transform:scale(1);opacity:1}}
 #qr{display:grid;place-items:center;padding:10px;background:#fff;border-radius:12px;margin:10px 0}
 .warn{color:#b3261e;font-size:14px}
 .cv{position:fixed;inset:0;z-index:7;background:var(--bg);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);overscroll-behavior:contain}
 .ch{display:flex;align-items:center;gap:10px;background:var(--v);color:#fff;padding:8px 12px}.ch .av{width:40px;height:40px;font-size:16px}.ch small{opacity:.8}
 .bk{background:none;border:0;color:#fff;font-size:34px;line-height:1;padding:0 6px;cursor:pointer}
+.ch-group{display:flex;align-items:center;gap:10px;background:none;border:0;color:inherit;cursor:pointer;padding:4px 8px;border-radius:10px;flex:1;transition:background .15s;text-align:left;min-width:0}
+.ch-group:hover{background:rgba(255,255,255,.12)}
+.ch-group:active{background:rgba(255,255,255,.18)}
+.ch-group b{display:block;font-size:15px}
+.ch-group small{opacity:.85;font-size:12px}
+.ch-chevron{opacity:.55;font-size:20px;line-height:1;margin-left:2px}
+.dot-online{display:inline-block;width:7px;height:7px;border-radius:50%;background:#22c55e;box-shadow:0 0 6px rgba(34,197,94,.7);margin-right:5px;vertical-align:middle}
 .cb{flex:1;overflow:auto;padding:10px 10px 6px;display:flex;flex-direction:column;gap:3px;max-width:720px;width:100%;margin:0 auto}.cb>:first-child{margin-top:auto}
 .bw{display:flex;align-items:flex-end;gap:6px}.bw.me{justify-content:flex-end}.bw.f{margin-top:8px}.bw .av{width:30px;height:30px;font-size:13px}.av.sp{background:none}
 .bb{max-width:78%;background:var(--card);border:1px solid var(--l);padding:6px 10px 4px;border-radius:14px 14px 14px 4px;overflow-wrap:anywhere}
@@ -57,8 +60,7 @@ nav button.on::after{content:'';position:absolute;top:0;left:50%;transform:trans
 .bn{font-size:13px;font-weight:600;color:var(--v2)}.bb small{display:block;text-align:right;font-size:11px;opacity:.65;margin-top:1px}
 .ds{text-align:center;margin:10px 0 4px}.ds span{background:var(--l);color:var(--m);font-size:12px;padding:2px 10px;border-radius:99px}
 .cin{display:flex;gap:8px;align-items:center;background:var(--card);border-top:1px solid var(--l);padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px))}
-.cin input{margin:0;border-radius:22px;flex:1}.cin button{width:44px;height:44px;border-radius:50%;border:0;background:var(--v);cursor:pointer;display:grid;place-items:center;flex:none;transition:background .15s}
-.cin button:hover{background:var(--v2)}
+.cin input{margin:0;border-radius:22px;flex:1}.cin button{width:44px;height:44px;border-radius:50%;border:0;background:var(--v);cursor:pointer;display:grid;place-items:center;flex:none}
 .cl{background:var(--card);border:1px solid var(--l);border-radius:14px;overflow:hidden}.ci{display:flex;gap:12px;padding:10px 12px;border-bottom:1px solid var(--l);cursor:pointer;align-items:center;transition:background .12s}.ci:last-child{border:0}.ci:hover{background:rgba(123,18,48,.04)}
 .cx{flex:1;min-width:0}.r1{display:flex;justify-content:space-between;gap:8px;align-items:center}.r1 small{color:var(--m);font-weight:400}
 .pv{color:var(--m);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -66,82 +68,424 @@ nav button.on::after{content:'';position:absolute;top:0;left:50%;transform:trans
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
 /* ============================================================
-   LIQUID GLASS — camada aditiva IMTELC Connect
-   Adaptada ao tema claro + escuro. Badges e pills NUNCA ficam
-   translúcidos para preservar contraste das notificações.
+   LIQUID GLASS — Premium Layer
    ============================================================ */
 
-/* 1. Aurora ambiente (visível nos dois temas) */
+/* Aurora ambiente */
 body::before,body::after{content:"";position:fixed;z-index:-1;border-radius:50%;filter:blur(100px);pointer-events:none}
-body::before{width:60vw;height:60vw;background:radial-gradient(circle,#a3203f,transparent 70%);top:-20vh;left:-15vw;opacity:.16;animation:lg-aurora 24s ease-in-out infinite alternate}
-body::after{width:50vw;height:50vw;background:radial-gradient(circle,#e4b75d,transparent 70%);bottom:-15vh;right:-12vw;opacity:.14;animation:lg-aurora 28s ease-in-out infinite alternate-reverse}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body::before{opacity:.32}:root:not([data-theme="light"]) body::after{opacity:.2}}
+body::before{width:60vw;height:60vw;background:radial-gradient(circle,#a3203f,transparent 70%);top:-20vh;left:-15vw;opacity:.18;animation:lg-aurora 24s ease-in-out infinite alternate}
+body::after{width:50vw;height:50vw;background:radial-gradient(circle,#e4b75d,transparent 70%);bottom:-15vh;right:-12vw;opacity:.15;animation:lg-aurora 28s ease-in-out infinite alternate-reverse}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body::before{opacity:.35}:root:not([data-theme="light"]) body::after{opacity:.22}}
 @keyframes lg-aurora{0%{transform:translate(0,0) scale(1)}100%{transform:translate(4%,-4%) scale(1.12)}}
 
-/* 2. Cards — vidro */
-.card{position:relative;background:rgba(255,255,255,.55);backdrop-filter:blur(22px) saturate(170%);-webkit-backdrop-filter:blur(22px) saturate(170%);border:1px solid rgba(255,255,255,.7);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(255,255,255,.4),0 8px 32px rgba(123,18,48,.07)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .card{background:rgba(42,20,27,.55);border-color:rgba(255,255,255,.08);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 -1px 0 rgba(255,255,255,.03),0 8px 32px rgba(0,0,0,.35)}}
-
-/* 3. Borda cromática refractiva nos cards */
+/* ---------- CARDS — vidro profundo com borda cromática ---------- */
+.card{
+  position:relative;
+  background:linear-gradient(135deg,rgba(255,255,255,.62) 0%,rgba(255,255,255,.42) 50%,rgba(255,255,255,.55) 100%);
+  backdrop-filter:blur(24px) saturate(180%);
+  -webkit-backdrop-filter:blur(24px) saturate(180%);
+  border:1px solid rgba(255,255,255,.75);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.98),
+    inset 0 -1px 0 rgba(255,255,255,.5),
+    inset 0 0 40px rgba(255,255,255,.15),
+    0 1px 2px rgba(123,18,48,.04),
+    0 4px 12px rgba(123,18,48,.06),
+    0 12px 40px rgba(123,18,48,.08);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .card{
+  background:linear-gradient(135deg,rgba(42,20,27,.62) 0%,rgba(42,20,27,.42) 50%,rgba(42,20,27,.55) 100%);
+  border-color:rgba(255,255,255,.1);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.16),
+    inset 0 -1px 0 rgba(255,255,255,.04),
+    inset 0 0 40px rgba(255,255,255,.03),
+    0 1px 2px rgba(0,0,0,.3),
+    0 4px 12px rgba(0,0,0,.35),
+    0 12px 40px rgba(0,0,0,.4);
+}}
 @supports (mask-composite:exclude) or (-webkit-mask-composite:xor){
-.card::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;background:conic-gradient(from 140deg at 50% 50%,rgba(163,32,63,.35),rgba(255,255,255,.85) 25%,rgba(255,255,255,.45) 50%,rgba(227,195,106,.5) 75%,rgba(163,32,63,.35));-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none;opacity:.75}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .card::before{background:conic-gradient(from 140deg at 50% 50%,rgba(227,195,106,.4),rgba(255,255,255,.08) 25%,rgba(255,255,255,.03) 50%,rgba(163,32,63,.55) 75%,rgba(227,195,106,.4))}}
+.card::before{
+  content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;
+  background:conic-gradient(from 140deg at 50% 50%,
+    rgba(163,32,63,.5) 0%,
+    rgba(255,255,255,.98) 20%,
+    rgba(255,255,255,.6) 40%,
+    rgba(227,195,106,.75) 60%,
+    rgba(255,255,255,.6) 80%,
+    rgba(163,32,63,.5) 100%);
+  -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+  mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude;
+  pointer-events:none;opacity:.8;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .card::before{
+  background:conic-gradient(from 140deg at 50% 50%,
+    rgba(227,195,106,.5) 0%,
+    rgba(255,255,255,.12) 20%,
+    rgba(255,255,255,.05) 40%,
+    rgba(163,32,63,.65) 60%,
+    rgba(255,255,255,.08) 80%,
+    rgba(227,195,106,.5) 100%);
+}}
 }
 
-/* 4. Header — vidro vermelho (mantém contraste do texto branco) */
-header{background:linear-gradient(135deg,rgba(123,18,48,.82),rgba(163,32,63,.72));backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);box-shadow:0 4px 20px rgba(123,18,48,.22),inset 0 1px 0 rgba(255,255,255,.18)}
+/* ---------- BOTÕES — Liquid Glass Premium ---------- */
+.b{
+  position:relative;
+  background:linear-gradient(180deg,rgba(180,38,72,.98) 0%,rgba(140,22,54,.95) 45%,rgba(110,16,44,1) 100%);
+  color:#fff;
+  border:1px solid rgba(90,12,36,.6);
+  border-radius:11px;
+  padding:11px 18px;
+  font-weight:600;
+  cursor:pointer;
+  overflow:hidden;
+  isolation:isolate;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.42),
+    inset 0 -1px 0 rgba(0,0,0,.28),
+    inset 0 0 24px rgba(255,255,255,.08),
+    0 1px 2px rgba(0,0,0,.12),
+    0 4px 14px rgba(123,18,48,.32),
+    0 8px 28px rgba(123,18,48,.18);
+  transition:transform .18s cubic-bezier(.16,1,.3,1),box-shadow .25s,background .15s;
+}
+/* brilho superior (fio de luz) */
+.b::before{
+  content:"";position:absolute;inset:1px;border-radius:inherit;
+  background:linear-gradient(180deg,rgba(255,255,255,.28) 0%,rgba(255,255,255,.06) 35%,transparent 65%);
+  pointer-events:none;z-index:0;
+}
+/* sweep de luz no hover */
+.b::after{
+  content:"";position:absolute;top:0;left:-120%;width:100%;height:100%;
+  background:linear-gradient(105deg,transparent 0%,rgba(255,255,255,.22) 45%,rgba(255,255,255,.35) 50%,rgba(255,255,255,.22) 55%,transparent 100%);
+  transform:skewX(-20deg);pointer-events:none;z-index:1;
+  transition:left .7s cubic-bezier(.16,1,.3,1);
+}
+.b:hover{
+  background:linear-gradient(180deg,rgba(200,44,82,1) 0%,rgba(160,28,62,.98) 45%,rgba(125,20,50,1) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.55),
+    inset 0 -1px 0 rgba(0,0,0,.32),
+    inset 0 0 24px rgba(255,255,255,.14),
+    0 2px 4px rgba(0,0,0,.15),
+    0 6px 22px rgba(123,18,48,.45),
+    0 12px 40px rgba(163,32,63,.25);
+  transform:translateY(-1px);
+}
+.b:hover::after{left:120%}
+.b:active{
+  transform:translateY(0) scale(.98);
+  box-shadow:
+    inset 0 2px 8px rgba(0,0,0,.32),
+    inset 0 1px 0 rgba(255,255,255,.2),
+    0 1px 3px rgba(0,0,0,.12),
+    0 2px 8px rgba(123,18,48,.3);
+}
+.b:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 2px 6px rgba(0,0,0,.15)}
 
-/* 5. Nav inferior — vidro claro/escuro */
-nav{background:linear-gradient(135deg,rgba(255,255,255,.78),rgba(255,255,255,.55));backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);border-top:1px solid rgba(255,255,255,.7);box-shadow:0 -4px 20px rgba(123,18,48,.06),inset 0 1px 0 rgba(255,255,255,.9)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) nav{background:linear-gradient(135deg,rgba(42,20,27,.82),rgba(42,20,27,.62));border-color:rgba(255,255,255,.08);box-shadow:0 -4px 20px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.1)}}
+/* Botão secundário — vidro real */
+.b.s{
+  background:linear-gradient(180deg,rgba(255,255,255,.72) 0%,rgba(255,255,255,.32) 100%);
+  backdrop-filter:blur(14px) saturate(180%);
+  -webkit-backdrop-filter:blur(14px) saturate(180%);
+  color:var(--v2);
+  border:1px solid rgba(163,32,63,.42);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.95),
+    inset 0 -1px 0 rgba(163,32,63,.08),
+    0 1px 2px rgba(163,32,63,.06),
+    0 4px 12px rgba(163,32,63,.1);
+}
+.b.s::before{
+  background:linear-gradient(180deg,rgba(255,255,255,.55) 0%,rgba(255,255,255,.1) 45%,transparent 70%);
+}
+.b.s:hover{
+  background:linear-gradient(180deg,rgba(255,255,255,.92) 0%,rgba(255,255,255,.55) 100%);
+  border-color:rgba(163,32,63,.65);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,1),
+    inset 0 -1px 0 rgba(163,32,63,.12),
+    0 2px 4px rgba(163,32,63,.08),
+    0 6px 18px rgba(163,32,63,.18);
+}
+.b.s:active{
+  background:linear-gradient(180deg,rgba(255,255,255,.5) 0%,rgba(255,255,255,.25) 100%);
+  box-shadow:
+    inset 0 2px 6px rgba(163,32,63,.15),
+    inset 0 1px 0 rgba(255,255,255,.4);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]) .b.s{
+    background:linear-gradient(180deg,rgba(255,255,255,.1) 0%,rgba(255,255,255,.03) 100%);
+    border-color:rgba(227,195,106,.42);
+    color:var(--o);
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,.18),
+      0 2px 8px rgba(0,0,0,.35);
+  }
+  :root:not([data-theme="light"]) .b.s:hover{
+    background:linear-gradient(180deg,rgba(227,195,106,.15) 0%,rgba(227,195,106,.05) 100%);
+    border-color:rgba(227,195,106,.75);
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,.25),
+      0 4px 16px rgba(227,195,106,.15);
+  }
+}
 
-/* 6. Hero — vidro vermelho com highlight */
-.hero{background:linear-gradient(135deg,rgba(123,18,48,.95),rgba(163,32,63,.88));backdrop-filter:blur(20px) saturate(160%);-webkit-backdrop-filter:blur(20px) saturate(160%);box-shadow:0 12px 40px rgba(123,18,48,.3),inset 0 1px 0 rgba(255,255,255,.22)}
+/* Botão destrutivo */
+.b.r{
+  background:linear-gradient(180deg,rgba(200,50,42,1) 0%,rgba(160,30,24,.98) 50%,rgba(130,22,18,1) 100%);
+  border-color:rgba(100,16,12,.7);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.35),
+    inset 0 -1px 0 rgba(0,0,0,.3),
+    0 4px 14px rgba(179,38,30,.35);
+}
+.b.r:hover{
+  background:linear-gradient(180deg,rgba(220,60,52,1) 0%,rgba(180,36,28,.98) 50%,rgba(145,26,20,1) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.45),
+    0 6px 22px rgba(179,38,30,.45);
+}
 
-/* 7. Chat header + compose */
-.ch{background:linear-gradient(135deg,rgba(123,18,48,.88),rgba(163,32,63,.78));backdrop-filter:blur(20px) saturate(170%);-webkit-backdrop-filter:blur(20px) saturate(170%);box-shadow:0 4px 20px rgba(0,0,0,.15),inset 0 1px 0 rgba(255,255,255,.15)}
-.cin{background:linear-gradient(135deg,rgba(255,255,255,.85),rgba(255,255,255,.6));backdrop-filter:blur(20px) saturate(180%);-webkit-backdrop-filter:blur(20px) saturate(180%);box-shadow:0 -4px 20px rgba(0,0,0,.05),inset 0 1px 0 rgba(255,255,255,.9)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .cin{background:linear-gradient(135deg,rgba(42,20,27,.88),rgba(42,20,27,.68));box-shadow:0 -4px 20px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.1)}}
+/* Botão "Partilhar" no header (vidro branco sobre vermelho) */
+header .b.s{
+  background:linear-gradient(180deg,rgba(255,255,255,.22) 0%,rgba(255,255,255,.08) 100%);
+  backdrop-filter:blur(12px) saturate(180%);
+  -webkit-backdrop-filter:blur(12px) saturate(180%);
+  color:#fff !important;
+  border:1px solid rgba(255,255,255,.55) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.45),
+    inset 0 -1px 0 rgba(0,0,0,.12),
+    0 2px 8px rgba(0,0,0,.18);
+}
+header .b.s:hover{
+  background:linear-gradient(180deg,rgba(255,255,255,.35) 0%,rgba(255,255,255,.15) 100%);
+  border-color:rgba(255,255,255,.85) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.6),
+    0 4px 14px rgba(0,0,0,.25);
+}
 
-/* 8. Chat bubbles */
-.bb{background:rgba(255,255,255,.62);backdrop-filter:blur(14px) saturate(160%);-webkit-backdrop-filter:blur(14px) saturate(160%);border:1px solid rgba(255,255,255,.7);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 2px 8px rgba(123,18,48,.05)}
-.me .bb{background:linear-gradient(135deg,rgba(123,18,48,.94),rgba(163,32,63,.88));border-color:rgba(163,32,63,.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 2px 8px rgba(123,18,48,.22)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .bb{background:rgba(42,20,27,.65);border-color:rgba(255,255,255,.08);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 2px 8px rgba(0,0,0,.25)}:root:not([data-theme="light"]) .me .bb{background:linear-gradient(135deg,rgba(163,32,63,.9),rgba(123,18,48,.82));border-color:rgba(163,32,63,.7)}}
+/* ---------- BOTÃO ENVIAR DO CHAT — circular premium ---------- */
+.cin button{
+  position:relative;
+  width:44px;height:44px;border-radius:50%;
+  border:1px solid rgba(90,12,36,.6);
+  background:linear-gradient(180deg,rgba(180,38,72,1) 0%,rgba(140,22,54,.98) 50%,rgba(110,16,44,1) 100%);
+  cursor:pointer;display:grid;place-items:center;flex:none;
+  overflow:hidden;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.45),
+    inset 0 -2px 4px rgba(0,0,0,.25),
+    0 4px 16px rgba(123,18,48,.4),
+    0 0 0 1px rgba(123,18,48,.25);
+  transition:transform .18s cubic-bezier(.16,1,.3,1),box-shadow .25s,background .15s;
+}
+.cin button::before{
+  content:"";position:absolute;inset:2px;border-radius:50%;
+  background:linear-gradient(180deg,rgba(255,255,255,.32) 0%,rgba(255,255,255,.05) 55%,transparent 85%);
+  pointer-events:none;
+}
+.cin button:hover{
+  background:linear-gradient(180deg,rgba(210,50,88,1) 0%,rgba(170,32,66,1) 50%,rgba(130,20,52,1) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.55),
+    inset 0 -2px 4px rgba(0,0,0,.3),
+    0 6px 24px rgba(123,18,48,.55),
+    0 0 24px rgba(163,32,63,.35);
+  transform:scale(1.05);
+}
+.cin button:active{transform:scale(.94)}
 
-/* 9. Lista de conversas */
-.cl{background:rgba(255,255,255,.55);backdrop-filter:blur(22px) saturate(170%);-webkit-backdrop-filter:blur(22px) saturate(170%);border:1px solid rgba(255,255,255,.7);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),0 8px 32px rgba(123,18,48,.06)}
-.ci{border-bottom-color:rgba(234,217,217,.7)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .cl{background:rgba(42,20,27,.55);border-color:rgba(255,255,255,.08);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 8px 32px rgba(0,0,0,.35)}:root:not([data-theme="light"]) .ci{border-bottom-color:rgba(74,40,50,.65)}}
+/* ---------- HEADER / NAV / CHAT headers ---------- */
+header{
+  background:linear-gradient(135deg,rgba(123,18,48,.85),rgba(163,32,63,.75));
+  backdrop-filter:blur(26px) saturate(190%);
+  -webkit-backdrop-filter:blur(26px) saturate(190%);
+  box-shadow:
+    0 4px 24px rgba(123,18,48,.28),
+    inset 0 1px 0 rgba(255,255,255,.22),
+    inset 0 -1px 0 rgba(0,0,0,.15);
+}
+nav{
+  background:linear-gradient(135deg,rgba(255,255,255,.82),rgba(255,255,255,.58));
+  backdrop-filter:blur(26px) saturate(190%);
+  -webkit-backdrop-filter:blur(26px) saturate(190%);
+  border-top:1px solid rgba(255,255,255,.75);
+  box-shadow:
+    0 -4px 24px rgba(123,18,48,.08),
+    inset 0 1px 0 rgba(255,255,255,.98);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) nav{
+  background:linear-gradient(135deg,rgba(42,20,27,.85),rgba(42,20,27,.65));
+  border-color:rgba(255,255,255,.1);
+  box-shadow:0 -4px 24px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.12);
+}}
+nav button{transition:color .15s,background .15s,transform .1s}
+nav button:hover{background:rgba(163,32,63,.06)}
+nav button:active{transform:scale(.96)}
+nav button.on::after{
+  background:linear-gradient(90deg,rgba(163,32,63,.6),var(--v2),rgba(163,32,63,.6));
+  box-shadow:0 1px 6px rgba(163,32,63,.5);
+}
+.hero{
+  background:linear-gradient(135deg,rgba(123,18,48,.96),rgba(163,32,63,.9));
+  backdrop-filter:blur(22px) saturate(170%);
+  -webkit-backdrop-filter:blur(22px) saturate(170%);
+  box-shadow:
+    0 16px 48px rgba(123,18,48,.35),
+    inset 0 1px 0 rgba(255,255,255,.28),
+    inset 0 -1px 0 rgba(0,0,0,.2);
+}
+.ch{
+  background:linear-gradient(135deg,rgba(123,18,48,.9),rgba(163,32,63,.8));
+  backdrop-filter:blur(22px) saturate(180%);
+  -webkit-backdrop-filter:blur(22px) saturate(180%);
+  box-shadow:
+    0 4px 24px rgba(0,0,0,.18),
+    inset 0 1px 0 rgba(255,255,255,.18);
+}
+.cin{
+  background:linear-gradient(135deg,rgba(255,255,255,.88),rgba(255,255,255,.65));
+  backdrop-filter:blur(22px) saturate(190%);
+  -webkit-backdrop-filter:blur(22px) saturate(190%);
+  box-shadow:
+    0 -4px 24px rgba(0,0,0,.06),
+    inset 0 1px 0 rgba(255,255,255,.95);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .cin{
+  background:linear-gradient(135deg,rgba(42,20,27,.9),rgba(42,20,27,.7));
+  box-shadow:0 -4px 24px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.12);
+}}
 
-/* 10. Inputs — vidro interior */
-input,select,textarea{background:rgba(255,255,255,.5);backdrop-filter:blur(10px) saturate(140%);-webkit-backdrop-filter:blur(10px) saturate(140%);border:1px solid rgba(234,217,217,.85);box-shadow:inset 0 1px 2px rgba(123,18,48,.04)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) input,:root:not([data-theme="light"]) select,:root:not([data-theme="light"]) textarea{background:rgba(26,11,16,.55);border-color:rgba(255,255,255,.08);box-shadow:inset 0 1px 2px rgba(0,0,0,.35)}}
+/* ---------- BUBBLES / LISTA ---------- */
+.bb{
+  background:rgba(255,255,255,.65);
+  backdrop-filter:blur(16px) saturate(170%);
+  -webkit-backdrop-filter:blur(16px) saturate(170%);
+  border:1px solid rgba(255,255,255,.75);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.98),
+    0 1px 2px rgba(123,18,48,.04),
+    0 2px 8px rgba(123,18,48,.06);
+}
+.me .bb{
+  background:linear-gradient(180deg,rgba(180,38,72,.96),rgba(140,22,54,.92));
+  border-color:rgba(163,32,63,.65);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.28),
+    inset 0 -1px 0 rgba(0,0,0,.18),
+    0 2px 10px rgba(123,18,48,.25);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .bb{
+  background:rgba(42,20,27,.68);
+  border-color:rgba(255,255,255,.1);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 2px 8px rgba(0,0,0,.3);
+}:root:not([data-theme="light"]) .me .bb{
+  background:linear-gradient(180deg,rgba(180,38,72,.94),rgba(140,22,54,.88));
+  border-color:rgba(163,32,63,.7);
+}}
+.cl{
+  background:rgba(255,255,255,.58);
+  backdrop-filter:blur(24px) saturate(180%);
+  -webkit-backdrop-filter:blur(24px) saturate(180%);
+  border:1px solid rgba(255,255,255,.75);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.98),
+    0 8px 32px rgba(123,18,48,.08);
+}
+.ci{border-bottom-color:rgba(234,217,217,.7);transition:background .15s,transform .12s}
+.ci:hover{background:rgba(255,255,255,.35)}
+.ci:active{transform:scale(.99)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .cl{
+  background:rgba(42,20,27,.58);
+  border-color:rgba(255,255,255,.1);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 8px 32px rgba(0,0,0,.4);
+}:root:not([data-theme="light"]) .ci{border-bottom-color:rgba(74,40,50,.7)}
+:root:not([data-theme="light"]) .ci:hover{background:rgba(255,255,255,.04)}
+}
 
-/* 11. Botões e avatares — brilho especular */
-.b{box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -1px 0 rgba(0,0,0,.15),0 4px 16px rgba(123,18,48,.25)}
-.b:active{box-shadow:inset 0 1px 0 rgba(255,255,255,.2),inset 0 -1px 0 rgba(0,0,0,.2),0 2px 8px rgba(123,18,48,.2)}
-.cin button{box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -1px 0 rgba(0,0,0,.2),0 2px 10px rgba(123,18,48,.3)}
-.av{box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -1px 0 rgba(0,0,0,.15),0 2px 8px rgba(123,18,48,.15)}
+/* ---------- INPUTS ---------- */
+input,select,textarea{
+  background:rgba(255,255,255,.52);
+  backdrop-filter:blur(12px) saturate(160%);
+  -webkit-backdrop-filter:blur(12px) saturate(160%);
+  border:1px solid rgba(234,217,217,.9);
+  box-shadow:
+    inset 0 1px 2px rgba(123,18,48,.05),
+    inset 0 -1px 0 rgba(255,255,255,.6);
+  transition:border-color .15s,box-shadow .2s,background .15s;
+}
+input:focus,select:focus,textarea:focus{
+  background:rgba(255,255,255,.8);
+  border-color:rgba(163,32,63,.55);
+  box-shadow:
+    0 0 0 3px rgba(163,32,63,.15),
+    inset 0 1px 2px rgba(123,18,48,.05);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) input,:root:not([data-theme="light"]) select,:root:not([data-theme="light"]) textarea{
+  background:rgba(26,11,16,.58);
+  border-color:rgba(255,255,255,.1);
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.4),inset 0 -1px 0 rgba(255,255,255,.03);
+}:root:not([data-theme="light"]) input:focus,:root:not([data-theme="light"]) select:focus,:root:not([data-theme="light"]) textarea:focus{
+  background:rgba(26,11,16,.75);
+  box-shadow:0 0 0 3px rgba(163,32,63,.2),inset 0 1px 2px rgba(0,0,0,.4);
+}}
 
-/* 12. Modal */
-#modal .card{background:linear-gradient(135deg,rgba(255,255,255,.9),rgba(255,255,255,.72));backdrop-filter:blur(28px) saturate(180%);-webkit-backdrop-filter:blur(28px) saturate(180%)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #modal .card{background:linear-gradient(135deg,rgba(42,20,27,.94),rgba(42,20,27,.8))}}
+/* ---------- AVATARES ---------- */
+.av{
+  background:linear-gradient(135deg,#b1284a 0%,#7b1230 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.32),
+    inset 0 -1px 0 rgba(0,0,0,.18),
+    0 2px 10px rgba(123,18,48,.18);
+}
 
-/* 13. PRESERVAR CONTRASTE — badges e pills ficam opacos */
-.bd{background:var(--v2);box-shadow:0 1px 4px rgba(163,32,63,.4)}
-nav button.on::after{background:var(--v2);box-shadow:0 1px 3px rgba(163,32,63,.3)}
-.chip{background:var(--l)}
+/* ---------- CHIPS ---------- */
+.chip{
+  background:rgba(234,217,217,.75);
+  backdrop-filter:blur(8px);
+  -webkit-backdrop-filter:blur(8px);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.7);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .chip{
+  background:rgba(74,40,50,.7);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.1);
+}}
 
-/* 14. Fallback sem backdrop-filter */
+/* ---------- MODAL ---------- */
+#modal .card{
+  background:linear-gradient(135deg,rgba(255,255,255,.94) 0%,rgba(255,255,255,.78) 100%);
+  backdrop-filter:blur(30px) saturate(190%);
+  -webkit-backdrop-filter:blur(30px) saturate(190%);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #modal .card{
+  background:linear-gradient(135deg,rgba(42,20,27,.96) 0%,rgba(42,20,27,.82) 100%);
+}}
+
+/* ---------- PRESERVAR CONTRASTE (badges, pills) ---------- */
+.bd{background:var(--v2);box-shadow:0 1px 4px rgba(163,32,63,.45)}
+nav button.on::after{background:var(--v2)}
+
+/* ---------- FALLBACK ---------- */
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
-  .card,header,nav,.ch,.cin,.bb,.cl,#modal .card{background:var(--card)}
+  .card,header,nav,.ch,.cin,.bb,.cl,#modal .card,.b.s{background:var(--card)}
   header,.ch{background:var(--v)}
   .me .bb{background:var(--v2)}
   .hero{background:var(--v)}
+  .b{background:var(--v)}
+  .b.s{background:transparent}
 }
 
-/* 15. Reduced motion */
-@media (prefers-reduced-motion:reduce){body::before,body::after{animation:none}}
+@media (prefers-reduced-motion:reduce){
+  body::before,body::after{animation:none}
+  .b::after{display:none}
+}
 </style>
 </head>
 <body>
@@ -163,7 +507,7 @@ nav button.on::after{background:var(--v2);box-shadow:0 1px 3px rgba(163,32,63,.3
 const EST=['Inteligente','Estudioso(a)','Engraçado(a)','Bonito(a)','Simpático(a)','Líder','Artista','Atleta'],CUR=['Electrónica e Telecomunicações','Informática'],CL=[10,11,12,13];
 const cargo=c=>c==12?'Pré-finalista':c==13?'Finalista':'';
 let T=null;try{T=localStorage.getItem('tk')}catch(e){}
-let C=null,RD={},ME=null,USERS=[],MSGS=[],DMS=[],ADMU=[],V='chat',P=null,A='login',ERR='',SOCK=null,ON=0,QS='';
+let C=null,RD={},ME=null,USERS=[],MSGS=[],DMS=[],ADMU=[],V='chat',P=null,A='login',ERR='',SOCK=null,ON=0,QS='',ONLINE_IDS=null;
 try{RD=JSON.parse(localStorage.getItem('rd'))||{}}catch(e){}
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),val=id=>$('#'+id).value.trim();
 const hm=t=>new Date(t).toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit'});
@@ -174,6 +518,7 @@ const checked=()=>[...document.querySelectorAll('[name=est]:checked')].map(x=>x.
 const avatar=u=>u.foto?`<img class="av" src="${esc(u.foto)}" alt="">`:`<div class="av">${esc((u.name||'?')[0])}</div>`;
 const chips=u=>[cargo(u.classe),...(u.estados||[])].filter(Boolean).map(e=>`<span class="chip">${esc(e)}</span>`).join('');
 const can=()=>ME&&ME.status==='ativo';
+const ago=t=>{if(!t)return 'nunca';const s=Math.floor((Date.now()-new Date(t).getTime())/1000);if(s<60)return 'agora mesmo';if(s<3600)return 'há '+Math.floor(s/60)+' min';if(s<86400)return 'há '+Math.floor(s/3600)+' h';return 'há '+Math.floor(s/86400)+' d'};
 async function api(m,u,b){const r=await fetch('/api'+u,{method:m,headers:{'Content-Type':'application/json',...(T?{Authorization:'Bearer '+T}:{})},body:b?JSON.stringify(b):undefined});
  const j=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(j.e||'Erro de ligação.');e.code=r.status;throw e}return j}
 async function load(){[USERS,MSGS,DMS]=await Promise.all([api('GET','/users'),api('GET','/messages'),api('GET','/dms')]);ME=(await api('GET','/me')).me}
@@ -182,7 +527,8 @@ function connect(){if(SOCK)SOCK.disconnect();SOCK=io({auth:{token:T}});
  SOCK.on('msg',m=>{MSGS.push(m);if(MSGS.length>150)MSGS.shift();refreshChat()});
  SOCK.on('del',id=>{MSGS=MSGS.filter(m=>+m.id!==+id);refreshChat()});
  SOCK.on('dm',d=>{DMS.push(d);refreshChat()});
- SOCK.on('online',n=>{ON=n;const e=$('#on');if(e)e.textContent=n+' online'});
+ SOCK.on('online',n=>{ON=n;const e=$('#on');if(e)e.innerHTML=`<span class="dot-online"></span> ${n} online`;if($('#grp-live'))renderGroupMembers()});
+ SOCK.on('online-list',ids=>{ONLINE_IDS=Array.isArray(ids)?ids.map(Number):null;if($('#grp-live'))renderGroupMembers()});
  SOCK.on('refresh',async()=>{try{await load();if(!['INPUT','TEXTAREA'].includes(document.activeElement.tagName))render()}catch(e){}});
  SOCK.on('blocked',()=>{ME.status='castigado';render()});SOCK.on('kick',()=>logout('A tua conta foi suspensa ou removida.'));
  SOCK.on('connect_error',e=>{if(e.message==='auth')logout('Sessão expirada.')})}
@@ -236,12 +582,94 @@ function adminView(){return `<h2 style="margin:4px 0 12px">Administração</h2>`
 async function adm(id,a){if(a==='remover'&&!confirm('Remover esta conta definitivamente?'))return;try{await api('POST','/admin/'+id+'/'+a);ADMU=await api('GET','/admin/users');USERS=await api('GET','/users');render()}catch(e){alert(e.message)}}
 function share(who){const url=location.origin+'/',tx=encodeURIComponent((who?'Vê o perfil de '+who+' no ':'Junta-te ao ')+'IMTELC Connect: '),u=encodeURIComponent(url);
  const mbox=$('#mbox'),modal=$('#modal');
+ modal.classList.remove('wide');
  mbox.innerHTML=`<h3>Partilhar</h3><div id="qr"></div><small style="color:var(--m)">${esc(url)}</small><div class="row" style="justify-content:center;margin-top:12px">
  <a class="b sm" style="text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/?text=${tx}${u}">WhatsApp</a><a class="b sm" style="text-decoration:none" target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=${u}">Facebook</a>
  <a class="b sm" style="text-decoration:none" href="sms:?&body=${tx}${u}">SMS</a><button class="b sm" onclick="cp('${esc(url)}')">TikTok / Instagram</button><button class="b s sm" onclick="navigator.share?navigator.share({title:'IMTELC Connect',url:'${esc(url)}'}).catch(()=>{}):cp('${esc(url)}')">Mais…</button></div>
  <p id="cpm" style="color:var(--m);font-size:13px;margin:10px 0 0">TikTok e Instagram não aceitam partilha direta por link: copia o link e cola lá.</p>`;modal.classList.add('on');
  try{new QRCode($('#qr'),{text:url,width:240,height:240,colorDark:'#7b1230',colorLight:'#ffffff'})}catch(e){$('#qr').textContent='QR indisponível'}}
 function cp(t){try{navigator.clipboard.writeText(t).then(()=>{const m=$('#cpm');if(m)m.textContent='Link copiado. Cola-o no TikTok ou Instagram.'})}catch(e){const m=$('#cpm');if(m)m.textContent=t}}
+
+/* ============================================================
+   PAINEL DE MEMBROS DO GRUPO
+   ============================================================ */
+function showGroupInfo(){
+ const mbox=$('#mbox'),modal=$('#modal');
+ modal.classList.add('wide');
+ mbox.style.textAlign='left';
+ mbox.innerHTML=`
+  <div style="text-align:center;margin-bottom:16px">
+    <div class="av" style="width:64px;height:64px;margin:0 auto 10px;background:linear-gradient(135deg,#a3203f,#7b1230)">
+      <svg width="32" height="38"><use href="#logo"/></svg>
+    </div>
+    <h3 style="margin:0 0 4px">Chat colectivo</h3>
+    <small style="color:var(--m)" id="grp-sub"></small>
+  </div>
+  <div id="grp-stats" class="row" style="justify-content:center;gap:8px;margin-bottom:14px"></div>
+  <input id="grp-search" placeholder="Pesquisar membro..." autocomplete="off">
+  <div id="grp-live" style="max-height:48vh;overflow:auto;margin:0 -4px"></div>`;
+ modal.classList.add('on');
+ renderGroupMembers();
+ const input=$('#grp-search');
+ if(input){
+  input.addEventListener('input',renderGroupMembers);
+  setTimeout(()=>input.focus(),60);
+ }
+}
+function renderGroupMembers(){
+ const box=$('#grp-live');if(!box)return;
+ const q=(($('#grp-search')&&$('#grp-search').value)||'').toLowerCase();
+ const onlineSet=Array.isArray(ONLINE_IDS)?new Set(ONLINE_IDS):null;
+ const msgCount={},lastMsg={};
+ MSGS.forEach(m=>{msgCount[m.user_id]=(msgCount[m.user_id]||0)+1;lastMsg[m.user_id]=m.created_at});
+ const todayStr=new Date().toDateString();
+ const todayCount=MSGS.filter(m=>new Date(m.created_at).toDateString()===todayStr).length;
+ const members=USERS.map(u=>({
+  ...u,
+  online: u.id===ME.id ? true : (onlineSet?onlineSet.has(u.id):false),
+  _msgs: msgCount[u.id]||0,
+  _last: lastMsg[u.id]||null
+ }));
+ const onlineCount=onlineSet?members.filter(m=>m.online).length:(ME?1:0);
+ const topUser=[...members].sort((a,b)=>b._msgs-a._msgs)[0];
+ const sub=$('#grp-sub');
+ if(sub)sub.textContent=`${members.length} membros · ${onlineCount} online${onlineSet?'':' (presença indisponível)'}`;
+ const stats=$('#grp-stats');
+ if(stats)stats.innerHTML=`
+  <span class="chip">💬 ${MSGS.length} mensagens</span>
+  <span class="chip">📅 ${todayCount} hoje</span>
+  ${topUser&&topUser._msgs?`<span class="chip">🏆 ${esc(topUser.name.split(' ')[0])}</span>`:''}`;
+ const filtered=members.filter(m=>m.name.toLowerCase().includes(q)).sort((a,b)=>{
+  if(a.online!==b.online)return a.online?-1:1;
+  if(b._msgs!==a._msgs)return b._msgs-a._msgs;
+  return a.name.localeCompare(b.name);
+ });
+ box.innerHTML=filtered.length?filtered.map(m=>`
+  <div class="ci" onclick="closeGroupInfo();go('perfil',${m.id})" style="cursor:pointer;border-radius:10px;margin:0 4px">
+    <div style="position:relative">
+      ${avatar(m)}
+      ${m.online?'<span style="position:absolute;bottom:-1px;right:-1px;width:14px;height:14px;border-radius:50%;background:#22c55e;border:2px solid var(--card);box-shadow:0 0 6px rgba(34,197,94,.6)"></span>':''}
+    </div>
+    <div class="cx">
+      <div class="r1">
+        <b style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">${esc(m.name)}${m.role==='admin'?'<span class="chip" style="font-size:10px;padding:1px 7px;background:rgba(227,195,106,.3);color:#8a6c1c">admin</span>':''}${m.id===ME.id?'<span class="chip" style="font-size:10px;padding:1px 7px">tu</span>':''}</b>
+        <small>${m.online?'<span style="color:#22c55e;font-weight:600">online</span>':esc(ago(m._last))}</small>
+      </div>
+      <div style="font-size:12px;color:var(--m);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+        ${esc(m.curso)} · ${m.classe}ª · sala ${esc(m.sala||'-')}
+      </div>
+      <div style="font-size:11px;color:var(--m);margin-top:2px">
+        ${m._msgs} ${m._msgs===1?'mensagem':'mensagens'}${m._last&&!m.online?' · último '+hm(m._last):''}
+      </div>
+    </div>
+  </div>`).join(''):'<p class="em">Ninguém encontrado.</p>';
+}
+function closeGroupInfo(){
+ const mbox=$('#mbox'),modal=$('#modal');
+ mbox.style.textAlign='';
+ modal.classList.remove('wide');
+ modal.classList.remove('on');
+}
 
 const dayLab=t=>{const d=new Date(t),n=new Date(),y=new Date(Date.now()-864e5);return d.toDateString()===n.toDateString()?'Hoje':d.toDateString()===y.toDateString()?'Ontem':d.toLocaleDateString('pt-PT',{day:'numeric',month:'long'})};
 const rk=()=>C==='g'?'g':'d'+C;
@@ -255,7 +683,15 @@ function bub(list){let h='',day='',pu=null;list.forEach(m=>{const own=m.uid===ME
  h+=`<div class="bw${own?' me':''}${first?' f':''}" id="m${m.id}">${own||!g?'':first?avatar({...u,name:m.name||u.name}):'<span class="av sp"></span>'}<div class="bb">${first&&!own&&g?`<div class="bn">${esc(m.name)}</div>`:''}<span>${esc(m.body)}</span><small>${hm(m.t)}${g&&ME.role==='admin'?` <a onclick="delMsg(${m.id})" style="cursor:pointer">✕</a>`:''}</small></div></div>`});
  return h||'<p class="em">Ainda não há mensagens. Diz olá! 👋</p>'}
 function convView(){const g=C==='g',u=g?null:USERS.find(x=>x.id===C),
- head=g?`<div class="av" style="background:var(--v)"><svg width="24" height="28"><use href="#logo"/></svg></div><div><b>Chat colectivo</b><br><small id="on">${ON} online</small></div>`:`<div class="row" style="cursor:pointer;flex-wrap:nowrap" onclick="go('perfil',${C})">${u?avatar(u):''}<div><b>${esc(u?u.name:'Utilizador')}</b><br><small>${u?esc(u.curso):''}</small></div></div>`;
+ head=g?`<button class="ch-group" onclick="showGroupInfo()" aria-label="Ver membros do grupo e quem está online">
+   <div class="av" style="background:var(--v)"><svg width="24" height="28"><use href="#logo"/></svg></div>
+   <div style="flex:1;min-width:0">
+     <b>Chat colectivo</b>
+     <small id="on"><span class="dot-online"></span> ${ON} online</small>
+   </div>
+   <span class="ch-chevron" aria-hidden="true">›</span>
+ </button>`
+ :`<div class="row" style="cursor:pointer;flex-wrap:nowrap" onclick="go('perfil',${C})">${u?avatar(u):''}<div><b>${esc(u?u.name:'Utilizador')}</b><br><small>${u?esc(u.curso):''}</small></div></div>`;
  return `<div class="cv"><div class="ch"><button class="bk" onclick="C=null;render()" aria-label="Voltar">‹</button>${head}</div><div id="chatbox" class="cb">${bub(items())}</div>
  ${can()?`<div class="cin"><input id="cm" maxlength="300" placeholder="Mensagem" autocomplete="off" onkeydown="if(event.key==='Enter')send()"><button onclick="send()" aria-label="Enviar"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 20l18-8L3 4v6l11 2-11 2z" fill="#fff"/></svg></button></div>`:'<div class="cin"><span class="warn">Estás castigado: podes ler, mas não podes enviar mensagens.</span></div>'}</div>`}
 function listView(){const req=USERS.filter(u=>u.rel==='recebido'),peers={};DMS.forEach(d=>peers[d.from_id===ME.id?d.to_id:d.from_id]=d);
