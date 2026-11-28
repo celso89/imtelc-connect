@@ -1,10 +1,11 @@
 <!DOCTYPE html>
-<html lang="pt">
+<html lang="pt" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#7b1230">
 <title>IMTELC Connect</title>
+<script>try{var c=JSON.parse(localStorage.getItem('cfg'))||{},l=matchMedia('(prefers-color-scheme:light)').matches;document.documentElement.dataset.theme=c.theme==='light'||(c.theme!=='dark'&&l)?'light':'dark';if(c.fx==='lite')document.documentElement.classList.add('lite');if(c.txt==='big')document.documentElement.style.fontSize='18px'}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Figtree:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -14,17 +15,27 @@
 --nr:#ff3d7f;--nl:#b6ff3b;--nlt:#b6ff3b;
 --bg:#0d0509;--card:rgba(255,255,255,.06);--gl:rgba(255,255,255,.07);--gb:rgba(255,255,255,.15);
 --t:#f7ecee;--m:#a98d96;--l:rgba(255,255,255,.13);--inp:rgba(0,0,0,.3);
---sh:0 10px 34px rgba(0,0,0,.45);
+--sh:0 10px 34px rgba(0,0,0,.45);--ao:.55;
 --spec:linear-gradient(135deg,rgba(255,255,255,.13),rgba(255,255,255,0) 45%);
---bgimg:radial-gradient(60% 40% at 90% -5%,rgba(255,61,127,.24),transparent 70%),radial-gradient(50% 35% at 0% 100%,rgba(182,255,59,.09),transparent 70%),linear-gradient(rgba(255,255,255,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.03) 1px,transparent 1px);
-color-scheme:dark;box-sizing:border-box}
-@media (prefers-color-scheme:light){:root{--bg:#f7eef1;--card:rgba(255,255,255,.6);--gl:rgba(255,255,255,.55);--gb:rgba(255,255,255,.85);--t:#2a1118;--m:#7d6a70;--l:rgba(123,18,48,.16);--inp:rgba(255,255,255,.7);--nlt:#4a7f00;--sh:0 8px 26px rgba(123,18,48,.15);--spec:linear-gradient(135deg,rgba(255,255,255,.8),rgba(255,255,255,0) 50%);
---bgimg:radial-gradient(60% 40% at 90% -5%,rgba(255,61,127,.18),transparent 70%),radial-gradient(50% 35% at 0% 100%,rgba(140,198,63,.16),transparent 70%),linear-gradient(rgba(123,18,48,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(123,18,48,.05) 1px,transparent 1px);color-scheme:light}}
+--a1:#ff3d7f;--a2:#7b1230;color-scheme:dark;box-sizing:border-box}
+:root[data-theme=light]{--bg:#f7eef1;--card:rgba(255,255,255,.6);--gl:rgba(255,255,255,.55);--gb:rgba(255,255,255,.85);--t:#2a1118;--m:#7d6a70;--l:rgba(123,18,48,.16);--inp:rgba(255,255,255,.7);--nlt:#4a7f00;--sh:0 8px 26px rgba(123,18,48,.15);--ao:.34;--spec:linear-gradient(135deg,rgba(255,255,255,.8),rgba(255,255,255,0) 50%);color-scheme:light}
 *{box-sizing:border-box}[hidden]{display:none!important}
 html{scroll-padding-top:calc(64px + env(safe-area-inset-top,0px))}
-body{margin:0;color:var(--t);font:16px/1.5 Figtree,system-ui,sans-serif;background:var(--bgimg);background-color:var(--bg);background-size:auto,auto,30px 30px,30px 30px;background-attachment:fixed;padding-bottom:calc(98px + env(safe-area-inset-bottom,0px))}
+body{margin:0;color:var(--t);font:1rem/1.5 Figtree,system-ui,sans-serif;background:var(--bg);padding-bottom:calc(98px + env(safe-area-inset-bottom,0px))}
 h1,h2,h3{font-family:'Bricolage Grotesque',Figtree,sans-serif;margin:0;line-height:1.15}
 .mono,.chip,.sep,.ds span,.bd,.pill,.sys{font-family:'JetBrains Mono',ui-monospace,Menlo,monospace}
+/* ───────── AURAS FLUIDAS ───────── */
+#aura{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+#aura i{position:absolute;border-radius:50%;opacity:var(--ao);will-change:transform;animation:fl 22s ease-in-out infinite alternate}
+#aura i:nth-child(1){width:70vmax;height:70vmax;left:-24vmax;top:-26vmax;background:radial-gradient(circle,#ff3d7f,transparent 62%)}
+#aura i:nth-child(2){width:64vmax;height:64vmax;right:-26vmax;top:26vh;background:radial-gradient(circle,#7a2cff,transparent 62%);animation-duration:29s;animation-delay:-9s}
+#aura i:nth-child(3){width:58vmax;height:58vmax;left:6vw;bottom:-30vmax;background:radial-gradient(circle,#b6ff3b,transparent 62%);opacity:calc(var(--ao) * .55);animation-duration:35s;animation-delay:-15s}
+@keyframes fl{0%{transform:translate(0,0) scale(1)}50%{transform:translate(9vmax,6vmax) scale(1.2)}100%{transform:translate(-7vmax,11vmax) scale(.92)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes drift{to{transform:translate(46px,20px) scale(1.3)}}
+@keyframes ringp{50%{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--nr),0 0 22px var(--nr)}}
+html.lite #aura i,html.lite .cover i,html.lite .avwrap::before,html.lite .hero::before,html.lite .av.rg{animation:none}
+@media (prefers-reduced-motion:reduce){#aura i,.cover i,.avwrap::before,.hero::before,.av.rg{animation:none!important}}
 /* ───────── LIQUID GLASS ───────── */
 header,nav,.ch,.cin,.hero,.pf,.cl,#modal .card,#toast{background:var(--spec),var(--gl);-webkit-backdrop-filter:blur(22px) saturate(1.8);backdrop-filter:blur(22px) saturate(1.8);border:1px solid var(--gb);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -1px 0 rgba(255,255,255,.05),var(--sh)}
 /* ───────── HEADER ───────── */
@@ -37,7 +48,7 @@ header h1 span{display:block;font-size:9px;letter-spacing:.34em;color:var(--nl);
 @keyframes pl{50%{opacity:.35}}
 main{max-width:640px;margin:0 auto;padding:14px}
 /* ───────── CARDS / FORM ───────── */
-.card{position:relative;background:var(--spec),var(--card);border:1px solid var(--l);border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
+.card{position:relative;background:var(--spec),var(--card);border:1px solid var(--l);border-radius:18px;padding:14px;margin-bottom:12px;box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
 button,input,select,textarea{font:inherit;color:inherit}
 input,select,textarea{width:100%;padding:10px 12px;border:1px solid var(--l);border-radius:12px;background:var(--inp);margin:4px 0 10px;transition:.15s}
 input:focus,select:focus,textarea:focus{border-color:var(--nr);box-shadow:0 0 0 3px rgba(255,61,127,.2);outline:0}
@@ -45,7 +56,8 @@ label{font-size:12px;color:var(--m);font-family:'JetBrains Mono',monospace;lette
 .b{display:inline-block;text-align:center;background:linear-gradient(135deg,var(--v2),var(--v));color:#fff;border:1px solid rgba(255,61,127,.65);border-radius:12px;padding:10px 16px;font-weight:600;cursor:pointer;box-shadow:0 0 14px rgba(255,61,127,.35),inset 0 1px 0 rgba(255,255,255,.3);transition:.15s}
 .b:active{transform:scale(.97)}.b[disabled]{opacity:.4;box-shadow:none;cursor:default}
 .b.s{background:transparent;color:var(--nr);box-shadow:none;border-color:rgba(255,61,127,.55)}
-.b.r{background:linear-gradient(135deg,#d6304a,#8f1020);border-color:#ff6b80}.b.sm{padding:6px 11px;font-size:14px}
+.b.r{background:linear-gradient(135deg,#d6304a,#8f1020);border-color:#ff6b80;color:#fff}.b.sm{padding:6px 11px;font-size:14px}
+label.b{font:600 14px Figtree,sans-serif;text-transform:none;letter-spacing:0}
 :focus-visible{outline:3px solid var(--o);outline-offset:2px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{margin:0}
 .col{display:grid;gap:8px}
@@ -54,17 +66,16 @@ label{font-size:12px;color:var(--m);font-family:'JetBrains Mono',monospace;lette
 .warn{color:#ff5a6e;font-size:14px}.em{color:var(--m);text-align:center;font-size:14px}
 /* ───────── SEPARADORES ───────── */
 .sep{display:flex;align-items:center;gap:10px;margin:20px 2px 10px;font-size:11px;font-weight:600;letter-spacing:.18em;color:var(--m)}
-.sep::before{content:'';width:7px;height:7px;background:var(--nr);box-shadow:0 0 9px var(--nr);transform:rotate(45deg);flex:none}
+.sep::before{content:'';width:18px;height:2px;border-radius:2px;background:var(--nr);box-shadow:0 0 10px var(--nr);flex:none}
 .sep::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,var(--l),transparent)}
 .ph2{display:flex;justify-content:space-between;align-items:baseline;margin:6px 2px 4px}.ph2 h2{font-size:26px;text-shadow:0 0 18px rgba(255,61,127,.35)}.ph2 .mono{font-size:11px;color:var(--nlt);letter-spacing:.1em}
 .ds{display:flex;align-items:center;gap:10px;margin:14px 0 6px}
 .ds::before,.ds::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--l))}.ds::after{transform:scaleX(-1)}
 .ds span{font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--m);border:1px solid var(--l);background:var(--gl);padding:3px 11px;border-radius:99px}
-/* ───────── HUD / HERO ───────── */
-.hud::before,.hud::after,.hero::before,.hero::after{content:'';position:absolute;width:16px;height:16px;border:2px solid var(--nr);pointer-events:none;filter:drop-shadow(0 0 5px var(--nr))}
-.hud::before,.hero::before{top:7px;left:7px;border-right:0;border-bottom:0;border-radius:7px 0 0 0}
-.hud::after,.hero::after{bottom:7px;right:7px;border-left:0;border-top:0;border-radius:0 0 7px 0}
-.hero{position:relative;background:var(--spec),linear-gradient(160deg,rgba(163,32,63,.85),rgba(50,6,20,.92));color:#fff;border-radius:20px;padding:24px;text-align:center;margin-bottom:14px;border-color:rgba(255,61,127,.55);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 0 34px rgba(255,61,127,.28)}
+/* ───────── HERO (login) ───────── */
+.hero{position:relative;overflow:hidden;background:var(--spec),linear-gradient(160deg,rgba(163,32,63,.85),rgba(50,6,20,.92));color:#fff;border-radius:22px;padding:24px;text-align:center;margin-bottom:14px;border-color:rgba(255,61,127,.55);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 0 34px rgba(255,61,127,.28)}
+.hero::before{content:'';position:absolute;inset:-60%;background:conic-gradient(from 0deg,transparent 0 20%,rgba(255,61,127,.45) 30%,transparent 45% 65%,rgba(182,255,59,.28) 78%,transparent 90%);animation:spin 16s linear infinite;z-index:0}
+.hero>*{position:relative;z-index:1}
 .hero svg{width:116px;height:140px;filter:drop-shadow(0 0 16px rgba(255,61,127,.9))}
 .hero h2{text-shadow:0 0 16px rgba(255,61,127,.9)}
 .hero p{color:var(--nl);margin:8px 0 0;font:600 11px 'JetBrains Mono',monospace;letter-spacing:.16em;text-transform:uppercase;text-shadow:0 0 8px rgba(182,255,59,.6)}
@@ -77,42 +88,69 @@ nav button.on{color:var(--nr);background:rgba(255,61,127,.1);box-shadow:inset 0 
 nav button.on svg{filter:drop-shadow(0 0 5px var(--nr))}
 .bd{background:var(--nr);color:#fff;border-radius:99px;font-size:10px;font-weight:600;padding:0 6px;min-width:18px;text-align:center;display:inline-block;box-shadow:0 0 10px var(--nr);line-height:18px}
 /* ───────── AVATARES / ESTADOS ───────── */
-.av{width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,var(--v2),var(--v));color:#fff;display:grid;place-items:center;font:800 20px 'Bricolage Grotesque';object-fit:cover;flex:none;cursor:pointer}
-.av.rg{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--nr),0 0 14px var(--nr)}
+.av{width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,var(--a1,var(--v2)),var(--a2,var(--v)));color:#fff;display:grid;place-items:center;font:800 20px 'Bricolage Grotesque';object-fit:cover;flex:none;cursor:pointer}
+.av.rg{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--nr),0 0 14px var(--nr);animation:ringp 2.6s ease-in-out infinite}
 .av.rs{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--m)}
-.pf .av{width:84px;height:84px;font-size:32px;box-shadow:0 0 0 2px var(--bg),0 0 0 3px rgba(255,61,127,.7),0 0 18px rgba(255,61,127,.5)}
-.pf h2{font-size:24px}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);margin:14px 0 8px;border:1px solid var(--l);border-radius:14px;overflow:hidden}
-.stats div{padding:8px 4px;text-align:center;border-right:1px solid var(--l)}.stats div:last-child{border:0}
-.stats b{display:block;font:800 20px 'Bricolage Grotesque';color:var(--nr)}.stats span{font-size:10px;color:var(--m);letter-spacing:.14em}
-.stc{border:1px dashed rgba(182,255,59,.45);background:rgba(182,255,59,.06);border-radius:12px;padding:10px 12px;margin:10px 0}
-.stc .mono{font-size:10px;letter-spacing:.16em;color:var(--nlt)}.stc p{margin:4px 0 8px}.stc p:last-child{margin-bottom:0}
 .stp{display:flex;gap:14px;overflow-x:auto;padding:6px 4px 12px;scrollbar-width:none}.stp::-webkit-scrollbar{display:none}
 .stt{flex:none;width:64px;text-align:center;cursor:pointer;font-size:12px;color:var(--m)}
 .stt span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:7px}
 .stt .av{width:56px;height:56px;margin:0 auto}.avw{position:relative;width:56px;margin:0 auto}
-.plus{position:absolute;right:-3px;bottom:-3px;width:20px;height:20px;border-radius:50%;background:var(--nl);color:#10200a;display:grid;place-items:center;font:700 14px/1 sans-serif;font-style:normal;box-shadow:0 0 10px var(--nl)}
+.plus{position:absolute;right:-4px;bottom:-4px;width:22px;height:22px;border-radius:50%;background:var(--nl);color:#10200a;display:grid;place-items:center;font:700 15px/1 sans-serif;font-style:normal;box-shadow:0 0 10px var(--nl);border:2px solid var(--bg)}
+/* ───────── PERFIL ───────── */
+.pf{overflow:hidden;padding-top:0}
+.cover{height:128px;margin:0 -14px;position:relative;overflow:hidden;background:linear-gradient(135deg,var(--a2),#12060b)}
+.cover i{position:absolute;border-radius:50%;animation:drift 13s ease-in-out infinite alternate}
+.cover i:nth-child(1){width:190px;height:190px;left:-40px;top:-70px;background:radial-gradient(circle,var(--a1),transparent 68%)}
+.cover i:nth-child(2){width:170px;height:170px;right:-30px;top:-10px;background:radial-gradient(circle,var(--a1),transparent 68%);opacity:.7;animation-delay:-5s;animation-duration:17s}
+.cover i:nth-child(3){width:140px;height:140px;left:38%;top:20px;background:radial-gradient(circle,#fff,transparent 70%);opacity:.22;animation-delay:-9s;animation-duration:21s}
+.pfh{display:flex;align-items:flex-end;gap:14px;margin-top:-50px;position:relative}
+.avwrap{position:relative;width:100px;height:100px;flex:none}
+.avwrap::before{content:'';position:absolute;inset:-7px;border-radius:50%;background:conic-gradient(from 0deg,var(--a1),transparent 35%,var(--a2) 60%,transparent 80%,var(--a1));filter:blur(9px);opacity:.95;animation:spin 7s linear infinite}
+.avwrap::after{content:'';position:absolute;inset:-3px;border-radius:50%;background:conic-gradient(from 180deg,var(--a1),var(--a2),var(--a1))}
+.avwrap .av{position:relative;z-index:1;width:100px;height:100px;font-size:38px;border:4px solid var(--bg)}
+.pfn{flex:1;min-width:0;padding-bottom:6px}.pfn h2{font-size:24px;overflow-wrap:anywhere}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0 10px}
+.stats div{padding:10px 4px;text-align:center;border:1px solid var(--l);border-radius:14px;background:var(--gl)}
+.stats b{display:block;font:800 20px 'Bricolage Grotesque';color:var(--a1);text-shadow:0 0 14px var(--a1)}.stats span{font-size:10px;color:var(--m);letter-spacing:.14em}
+.stc{border:1px solid color-mix(in srgb,var(--a1) 45%,transparent);background:color-mix(in srgb,var(--a1) 9%,transparent);border-radius:14px;padding:10px 12px;margin:10px 0}
+.stc .mono{font-size:10px;letter-spacing:.16em;color:var(--a1)}.stc p{margin:4px 0 8px}
+.pc{--a1:#ff3d7f}.pc .av:not(.rg):not(.rs){box-shadow:0 0 0 2px var(--bg),0 0 16px var(--a1)}
+/* ───────── DEFINIÇÕES ───────── */
+.seg{display:flex;border:1px solid var(--l);border-radius:12px;overflow:hidden;margin:6px 0 14px}
+.seg button{flex:1;background:none;border:0;padding:8px 4px;color:var(--m);cursor:pointer;font:600 12px 'JetBrains Mono',monospace}
+.seg button.on{background:rgba(255,61,127,.15);color:var(--nr);box-shadow:inset 0 0 0 1px var(--nr)}
+.sw{display:flex;gap:14px;flex-wrap:wrap;margin:10px 0 4px}
+.swb{width:40px;height:40px;border-radius:50%;border:2px solid transparent;background:radial-gradient(circle at 30% 30%,var(--a1),var(--a2));cursor:pointer;box-shadow:0 0 16px var(--a1);transition:.2s}
+.swb.on{border-color:#fff;transform:scale(1.15)}
+.dz{border-color:rgba(214,48,74,.5)}
+/* ───────── VISOR DE ESTADOS ───────── */
 .sv{position:fixed;inset:0;z-index:12;display:flex;flex-direction:column;padding:calc(12px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px));color:#fff}
+.svimg{position:absolute;inset:0;background:center/contain no-repeat;z-index:0}
+.sv.ph::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.55),transparent 22%,transparent 55%,rgba(0,0,0,.8));z-index:0;pointer-events:none}
+.bars,.svh,.svb,.svf{position:relative;z-index:2}
 .bars{display:flex;gap:4px}.bars i{flex:1;height:3px;border-radius:3px;background:rgba(255,255,255,.28);overflow:hidden;position:relative}
 .bars i.d::after,.bars i.a::after{content:'';position:absolute;inset:0;background:#fff;box-shadow:0 0 8px #fff}
 .bars i.a::after{transform-origin:left;animation:fill 6s linear forwards}@keyframes fill{from{transform:scaleX(0)}}
-.svh{display:flex;align-items:center;gap:10px;margin:12px 0;position:relative;z-index:2}.svh .av{width:38px;height:38px;font-size:15px;cursor:default}
-.svb{flex:1;display:grid;place-items:center;text-align:center;font:800 clamp(22px,6vw,32px)/1.25 'Bricolage Grotesque';padding:20px;overflow-wrap:anywhere;text-shadow:0 2px 20px rgba(0,0,0,.45)}
-.svt{position:absolute;inset:90px 0 0 0;display:flex;z-index:1}.svt button{flex:1;background:none;border:0}
+.svh{display:flex;align-items:center;gap:10px;margin:12px 0}.svh .av{width:38px;height:38px;font-size:15px;cursor:default}
+.svb{flex:1;display:grid;place-items:center;text-align:center;font:800 clamp(22px,6vw,32px)/1.25 'Bricolage Grotesque';padding:20px;overflow-wrap:anywhere;text-shadow:0 2px 20px rgba(0,0,0,.55);pointer-events:none}
+.sv.ph .svb{place-items:end center;font-size:20px;font-weight:600}
+.svt{position:absolute;inset:90px 0 70px 0;display:flex;z-index:1}.svt button{flex:1;background:none;border:0}
+.svf{text-align:center;min-height:36px}
 /* ───────── MODAL / TOAST ───────── */
-#modal{position:fixed;inset:0;background:#000a;display:none;place-items:center;z-index:9;padding:16px}
+#modal{position:fixed;inset:0;background:#000a;display:none;place-items:center;z-index:15;padding:16px}
 #modal.on{display:grid}#modal .card{max-width:360px;width:100%;text-align:center;margin:0;max-height:90vh;overflow:auto;border-radius:22px;padding:18px}
 #modal textarea{text-align:left}.qt{background:var(--inp);border-radius:10px;padding:8px 10px;font-size:13px;text-align:left;overflow-wrap:anywhere;margin:8px 0 12px;color:var(--m)}
 #modal.ph{background:rgba(0,0,0,.9)}
 #modal.ph .card{background:none;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;color:#fff;max-width:420px}
-.pvw img,.pvw .big{width:min(80vw,340px);aspect-ratio:1;border-radius:26px;object-fit:cover;display:block;margin:0 auto 14px;box-shadow:0 0 0 1px rgba(255,61,127,.7),0 0 44px rgba(255,61,127,.4)}
-.pvw .big{display:grid;place-items:center;font:800 120px 'Bricolage Grotesque';background:linear-gradient(135deg,var(--v2),var(--v));color:#fff}
+.pvw img,.pvw .big{width:min(80vw,340px);aspect-ratio:1;border-radius:50%;object-fit:cover;display:block;margin:0 auto 14px;box-shadow:0 0 0 3px var(--a1),0 0 50px var(--a1)}
+.pvw .big{display:grid;place-items:center;font:800 120px 'Bricolage Grotesque';background:linear-gradient(135deg,var(--a1),var(--a2));color:#fff}
 .stx{font-style:italic;margin:8px 0 12px;color:#ffe6ec}
+.sp{display:block;max-width:100%;max-height:200px;margin:0 auto 10px;border-radius:14px;object-fit:cover}.sp.txt{font-size:13px;color:var(--m);border:1px dashed var(--l);padding:10px}
 #qr{display:grid;place-items:center;padding:10px;background:#fff;border-radius:12px;margin:10px 0}
 #toast{position:fixed;left:50%;bottom:calc(100px + env(safe-area-inset-bottom,0px));transform:translate(-50%,12px);z-index:20;padding:9px 16px;border-radius:99px;font-size:13px;max-width:88vw;text-align:center;opacity:0;pointer-events:none;transition:.25s;border-color:rgba(182,255,59,.5)}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 /* ───────── CONVERSA ───────── */
-.cv{position:fixed;inset:0;z-index:7;background:var(--bgimg);background-color:var(--bg);background-size:auto,auto,30px 30px,30px 30px;display:flex;flex-direction:column}
+.cv{position:fixed;inset:0;z-index:7;background:radial-gradient(60% 40% at 92% 0%,color-mix(in srgb,var(--a1) 26%,transparent),transparent 70%),radial-gradient(55% 40% at 0% 100%,rgba(122,44,255,.18),transparent 70%),var(--bg);display:flex;flex-direction:column}
 .ch{display:flex;align-items:center;gap:10px;color:#fff;padding:calc(8px + env(safe-area-inset-top,0px)) 12px 8px;border-width:0 0 1px;border-radius:0 0 20px 20px;background:var(--spec),linear-gradient(135deg,rgba(163,32,63,.78),rgba(60,8,24,.72))}
 .ch .av{width:40px;height:40px;font-size:16px}.ch small{opacity:.8}
 .bk{background:none;border:0;color:#fff;font-size:34px;line-height:1;padding:0 6px;cursor:pointer}
@@ -120,9 +158,9 @@ nav button.on svg{filter:drop-shadow(0 0 5px var(--nr))}
 .tb.on{border-color:var(--nl);color:var(--nl);box-shadow:0 0 14px rgba(182,255,59,.55)}
 .cb{flex:1;overflow:auto;padding:10px 10px 6px;display:flex;flex-direction:column;gap:3px;max-width:720px;width:100%;margin:0 auto}.cb>:first-child{margin-top:auto}
 .sys{align-self:center;font-size:11px;font-weight:600;letter-spacing:.1em;color:var(--nlt);border:1px dashed rgba(182,255,59,.45);border-radius:10px;padding:5px 12px;background:rgba(182,255,59,.07);margin:8px 0}
-.bw{display:flex;align-items:flex-end;gap:6px}.bw.me{justify-content:flex-end}.bw.f{margin-top:8px}.bw .av{width:30px;height:30px;font-size:13px}.av.sp{background:none;cursor:default}
+.bw{display:flex;align-items:flex-end;gap:6px}.bw.me{justify-content:flex-end}.bw.f{margin-top:8px}.bw .av{width:30px;height:30px;font-size:13px}.av.sp2{background:none;cursor:default}
 .bb{max-width:78%;background:var(--gl);border:1px solid var(--l);padding:6px 10px 4px;border-radius:16px 16px 16px 5px;overflow-wrap:anywhere}
-.me .bb{background:linear-gradient(135deg,var(--v2),var(--v));color:#fff;border-color:rgba(255,61,127,.6);border-radius:16px 16px 5px 16px;box-shadow:0 0 14px rgba(255,61,127,.22)}
+.me .bb{background:linear-gradient(135deg,var(--v2),var(--v));background:linear-gradient(135deg,color-mix(in srgb,var(--a1) 52%,#000),var(--a2));color:#fff;border-color:color-mix(in srgb,var(--a1) 70%,transparent);border-radius:16px 16px 5px 16px;box-shadow:0 0 16px color-mix(in srgb,var(--a1) 28%,transparent)}
 .bn{font-size:13px;font-weight:600;color:var(--nr)}.bb small{display:block;text-align:right;font:400 10px 'JetBrains Mono',monospace;opacity:.7;margin-top:1px}
 .mo{background:none;border:0;color:inherit;opacity:.8;font-size:15px;line-height:1;padding:0 2px;cursor:pointer}
 .cin{display:flex;gap:8px;align-items:center;border-width:1px 0 0;border-radius:20px 20px 0 0;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px))}
@@ -139,6 +177,7 @@ nav button.on svg{filter:drop-shadow(0 0 5px var(--nr))}
 </style>
 </head>
 <body>
+<div id="aura" aria-hidden="true"><i></i><i></i><i></i></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="logo" viewBox="0 0 200 240">
 <path d="M100 6 L186 40 V120 C186 176 150 216 100 236 C50 216 14 176 14 120 V40 Z" fill="#7b1230" stroke="#fff" stroke-width="7"/>
@@ -159,13 +198,14 @@ nav button.on svg{filter:drop-shadow(0 0 5px var(--nr))}
 <script>
 const EST=['Inteligente','Estudioso(a)','Engraçado(a)','Bonito(a)','Simpático(a)','Líder','Artista','Atleta'],CUR=['Electrónica e Telecomunicações','Informática'],CL=[10,11,12,13];
 const TMO=[[0,'Desativadas'],[300,'5 minutos'],[3600,'1 hora'],[86400,'24 horas'],[604800,'7 dias']];
+const AUR=[['Rosa','#ff3d7f','#7b1230'],['Lima','#b6ff3b','#1d4d0a'],['Violeta','#9a5cff','#2b0f5a'],['Ouro','#ffd36a','#5a3d0a'],['Oceano','#2cd4ff','#0a3a5a'],['Chama','#ff7a3d','#5a1a0a']];
 const cargo=c=>c==12?'Pré-finalista':c==13?'Finalista':'';
 let T=null;try{T=localStorage.getItem('tk')}catch(e){}
 let C=null,RD={},ME=null,USERS=[],MSGS=[],DMS=[],ADMU=[],V='chat',P=null,A='login',ERR='',SOCK=null,ON=0,QS='';
-let ST=[],STL=0,QF=0,SQ=[],SX=0,STT=null,TMT=null;
+let ST=[],STL=0,QF=0,SQ=[],SX=0,STT=null,TMT=null,STF=null,STK=0,SF={},ACC=null,XT={me:{aura:0,status_vis:'todos'},auras:{}};
 try{RD=JSON.parse(localStorage.getItem('rd'))||{}}catch(e){}
 const ls=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}},sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-let HID=ls('hid',{}),TMP=ls('tmp',{}),SS=ls('ss',{});
+let HID=ls('hid',{}),TMP=ls('tmp',{}),SS=ls('ss',{}),CFG={theme:'auto',fx:'full',txt:'normal',...ls('cfg',{})};
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),val=id=>$('#'+id).value.trim();
 const hm=t=>new Date(t).toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit'});
 const opts=(a,v,f=x=>x)=>a.map(x=>`<option value="${esc(x)}"${x==v?' selected':''}>${esc(f(x))}</option>`).join('');
@@ -176,16 +216,21 @@ const chips=u=>[cargo(u.classe),...(u.estados||[])].filter(Boolean).map(e=>`<spa
 const can=()=>ME&&ME.status==='ativo';
 const setOn=()=>{const e=$('#hon b');if(e)e.textContent=ON};
 const ago=t=>{const m=Math.max(1,Math.round((Date.now()-new Date(t))/6e4));return m<60?'há '+m+' min':'há '+Math.round(m/60)+' h'};
-
-/* ───── Estados (texto, 24 h) ───── */
-const fresh=s=>Date.now()-new Date(s.created_at)<864e5;
-const myL=()=>{const l=ls('mst'+ME.id,null);return l&&fresh(l)?l:null};
-function allSt(){const a=ST.filter(fresh),m=a.find(s=>s.user_id===ME.id),l=myL(),r=a.filter(s=>s.user_id!==ME.id).sort((x,y)=>new Date(y.created_at)-new Date(x.created_at)),mine=m||(l?{...l,user_id:ME.id,name:ME.name}:null);return mine?[mine,...r]:r}
+/* ───── Aparência (tema, efeitos, texto) ───── */
+function applyCfg(){const d=document.documentElement,th=CFG.theme==='auto'?(matchMedia('(prefers-color-scheme:light)').matches?'light':'dark'):CFG.theme;
+ d.dataset.theme=th;d.classList.toggle('lite',CFG.fx==='lite');d.style.fontSize=CFG.txt==='big'?'18px':'';
+ const m=document.querySelector('meta[name=theme-color]');if(m)m.content=th==='light'?'#f7eef1':'#7b1230'}
+try{matchMedia('(prefers-color-scheme:light)').addEventListener('change',applyCfg)}catch(e){}
+/* ───── Aura de cada perfil ───── */
+const aur=id=>AUR[(id===(ME&&ME.id)?XT.me.aura:XT.auras[id])||0]||AUR[0],aSt=id=>`--a1:${aur(id)[1]};--a2:${aur(id)[2]}`;
+/* ───── Estados (texto ou foto, 24 h) ───── */
+const fresh=s=>Date.now()-new Date(s.created_at)<864e5,seen=s=>s.seen||SS[s.id];
+function allSt(){const a=ST.filter(fresh),m=a.find(s=>s.user_id===ME.id),r=a.filter(s=>s.user_id!==ME.id).sort((x,y)=>(!!seen(x)-!!seen(y))||new Date(y.created_at)-new Date(x.created_at));return m?[m,...r]:r}
 const stFor=id=>allSt().find(s=>s.user_id===id);
 const SG=['#7b1230,#ff3d7f','#2b0f3a,#7a2cff','#0f3a2a,#7ed321','#3a2a0f,#e3c36a','#0f2a3a,#2cb4ff','#3a0f1c,#ff6b3d'];
 const sg=s=>{const g=SG[(+s.user_id||0)%SG.length].split(',');return `linear-gradient(145deg,${g[0]},${g[1]})`};
-/* avatar(u, anel, semDelegação) — toque no avatar abre foto (ou estado, se tiver anel) */
-const avatar=(u,r,nd)=>{const s=r&&u.id?stFor(u.id):null,rg=s?(SS[s.id]?' rs':' rg'):'',d=u.id&&!nd?` data-u="${u.id}"`+(s?' data-s="1"':''):'';
+/* avatar(u, anel, semDelegação) — toque no avatar abre a foto (ou o estado, se tiver anel) */
+const avatar=(u,r,nd)=>{const s=r&&u.id?stFor(u.id):null,rg=s?(seen(s)?' rs':' rg'):'',d=u.id&&!nd?` data-u="${u.id}"`+(s?' data-s="1"':''):'';
  return u.foto?`<img class="av${rg}"${d} src="${esc(u.foto)}" alt="">`:`<div class="av${rg}"${d}>${esc((u.name||'?')[0])}</div>`};
 
 async function api(m,u,b){const r=await fetch('/api'+u,{method:m,headers:{'Content-Type':'application/json',...(T?{Authorization:'Bearer '+T}:{})},body:b?JSON.stringify(b):undefined});
@@ -204,14 +249,15 @@ function connect(){if(SOCK)SOCK.disconnect();SOCK=io({auth:{token:T}});
 function extraSock(){SOCK.on('online',setOn);SOCK.on('status',()=>loadSt());SOCK.on('deldm',id=>{DMS=DMS.filter(d=>+d.id!==+id);refreshChat()})}
 async function start(){connect();await load();render()}
 async function boot(){if(T){try{await start();return}catch(e){logout()}}render()}
-async function go(k,id){V=k;C=null;P=id||null;if(k==='admin')try{ADMU=await api('GET','/admin/users')}catch(e){alert(e.message)}render()}
+async function go(k,id){V=k;C=null;P=id||null;if(k==='admin')try{ADMU=await api('GET','/admin/users')}catch(e){alert(e.message)}if(k==='conta'&&!ACC)loadAcc();render()}
 const pend=()=>USERS.filter(u=>u.rel==='recebido').length;
 const IC={chat:'<path d="M4 5h16v11H9l-5 4z"/>',pessoas:'<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><path d="M16 5a3 3 0 010 6M18 14c2 .6 3 2.6 3 6"/>',perfil:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>',admin:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>'};
-const navHtml=()=>{const n=unAll()+pend();return [['chat','Chats'],['pessoas','Pessoas'],['perfil','Perfil'],...(ME.role==='admin'?[['admin','Admin']]:[])].map(([k,t])=>`<button class="${V===k?'on':''}" onclick="go('${k}')"><span class="ic"><svg viewBox="0 0 24 24">${IC[k]}</svg>${k==='chat'&&n?`<span class="bd">${n}</span>`:''}</span>${t}</button>`).join('')};
+const navHtml=()=>{const n=unAll()+pend();return [['chat','Chats'],['pessoas','Pessoas'],['perfil','Perfil'],...(ME.role==='admin'?[['admin','Admin']]:[])].map(([k,t])=>`<button class="${V===k||(k==='perfil'&&V==='conta')?'on':''}" onclick="go('${k}')"><span class="ic"><svg viewBox="0 0 24 24">${IC[k]}</svg>${k==='chat'&&n?`<span class="bd">${n}</span>`:''}</span>${t}</button>`).join('')};
 function render(){
  $('#hon').hidden=!ME;
- if(!ME){nav.innerHTML='';app.innerHTML=authView();return}
- setOn();nav.innerHTML=navHtml();app.innerHTML=({chat:chatView,pessoas:peopleView,perfil:()=>profView(P),admin:adminView})[V]();
+ if(!ME){STL=0;ST=[];ACC=null;SF={};XT={me:{aura:0,status_vis:'todos'},auras:{}};nav.innerHTML='';app.innerHTML=authView();return}
+ if(!STL){STL=1;loadSt()}
+ setOn();nav.innerHTML=navHtml();app.innerHTML=({chat:chatView,pessoas:peopleView,perfil:()=>profView(P),conta:contaView,admin:adminView})[V]();
  const b=$('#chatbox');if(b){b.scrollTop=1e9;markRead()}}
 
 /* ───── LOGIN (inalterado) ───── */
@@ -228,8 +274,8 @@ async function doAuth(){const reg=A==='reg';try{const b={username:val('us'),pass
 async function delMsg(id){try{await api('DELETE','/admin/message/'+id)}catch(e){alert(e.message)}}
 
 /* ───── PESSOAS ───── */
-function plist(){const f=QS.toLowerCase();return USERS.filter(u=>u.id!==ME.id&&u.name.toLowerCase().includes(f)&&(!QF||u.classe===QF)).map(u=>{const s=stFor(u.id);return `<div class="card pc"><div class="row" style="flex-wrap:nowrap;gap:12px">${avatar(u,1)}<div class="cx" onclick="go('perfil',${u.id})" style="cursor:pointer"><b>${esc(u.name)}</b><div class="mono meta">${u.classe}ª · SALA ${esc(u.sala||'-')}</div><div class="meta2">${esc(u.curso)}</div></div></div>
- ${s?`<p class="stt2">“${esc(s.body)}”</p>`:''}<div class="row" style="margin:8px 0">${chips(u)}</div><div class="row">${relBtn(u)}<button class="b s sm" onclick="go('perfil',${u.id})">Ver perfil</button></div></div>`}).join('')||'<p class="em">Ninguém encontrado.</p>'}
+function plist(){const f=QS.toLowerCase();return USERS.filter(u=>u.id!==ME.id&&u.name.toLowerCase().includes(f)&&(!QF||u.classe===QF)).map(u=>{const s=stFor(u.id);return `<div class="card pc" style="${aSt(u.id)}"><div class="row" style="flex-wrap:nowrap;gap:12px">${avatar(u,1)}<div class="cx" onclick="go('perfil',${u.id})" style="cursor:pointer"><b>${esc(u.name)}</b><div class="mono meta">${u.classe}ª · SALA ${esc(u.sala||'-')}</div><div class="meta2">${esc(u.curso)}</div></div></div>
+ ${s?`<p class="stt2">${s.has_foto?'[foto] ':''}${s.body?'“'+esc(s.body)+'”':''}</p>`:''}<div class="row" style="margin:8px 0">${chips(u)}</div><div class="row">${relBtn(u)}<button class="b s sm" onclick="go('perfil',${u.id})">Ver perfil</button>${s?`<button class="b s sm" onclick="openSt(${u.id})">Ver estado</button>`:''}</div></div>`}).join('')||'<p class="em">Ninguém encontrado.</p>'}
 function peopleView(){return `<div class="ph2"><h2>Pessoas</h2><span class="mono">${USERS.filter(u=>u.id!==ME.id).length} REGISTOS</span></div><input placeholder="Procurar por nome" value="${esc(QS)}" oninput="QS=this.value;$('#pl').innerHTML=plist()">
  <div class="fl">${[0,...CL].map(c=>`<button class="fc${QF===c?' on':''}" onclick="QF=${c};render()">${c?c+'ª':'TODOS'}</button>`).join('')}</div><div id="pl">${plist()}</div>`}
 function relBtn(u){if(u.rel==='amigos')return '<span class="chip">Amigos</span>';if(u.rel==='enviado')return '<span class="chip">Pedido enviado</span>';
@@ -242,11 +288,13 @@ async function like(id){await api('POST','/like/'+id);await refreshU()}
 /* ───── PERFIL ───── */
 function profView(id){const own=!id||id===ME.id,u=own?{...ME,...(USERS.find(x=>x.id===ME.id)||{})}:USERS.find(x=>x.id===id);if(!u)return '<p>Perfil não encontrado.</p>';
  const s=stFor(u.id);
- const head=`<div class="card pf hud"><div class="row" style="flex-wrap:nowrap;gap:14px">${avatar(u)}<div style="flex:1;min-width:0"><h2>${esc(u.name)}</h2><div class="mono meta">${u.genero==='F'?'FEMININO':'MASCULINO'} · ID ${String(u.id).padStart(4,'0')}</div></div></div>
+ const stc=s?`<div class="stc"><span class="mono">ESTADO · ${ago(s.created_at).toUpperCase()}${s.has_foto?' · COM FOTO':''}</span>${s.body?`<p>“${esc(s.body)}”</p>`:'<p></p>'}<div class="row"><button class="b s sm" onclick="openSt(${u.id})">Ver estado</button>${own?'<button class="b s sm" onclick="stComp()">Editar</button>':''}</div></div>`
+  :own?`<div class="stc"><span class="mono">ESTADO · 24 H</span><p style="color:var(--m)">Sem estado.</p><button class="b s sm" onclick="stComp()">Definir estado</button></div>`:'';
+ const head=`<div class="card pf" style="${aSt(u.id)}"><div class="cover"><i></i><i></i><i></i></div>
+ <div class="pfh"><div class="avwrap">${avatar(u)}</div><div class="pfn"><h2>${esc(u.name)}</h2><div class="mono meta">${u.genero==='F'?'FEMININO':'MASCULINO'} · ID ${String(u.id).padStart(4,'0')}</div></div></div>
  <div class="stats"><div><b>${u.classe}ª</b><span class="mono">CLASSE</span></div><div><b>${esc(u.sala||'-')}</b><span class="mono">SALA</span></div><div><b>${u.likes||0}</b><span class="mono">GOSTOS</span></div></div>
- <div class="meta2">${esc(u.curso)}</div><div class="row" style="margin:10px 0">${chips(u)}</div><p>${esc(u.bio)||'<span style="color:var(--m)">Sem descrição.</span>'}</p>
- ${own?`<div class="stc"><span class="mono">ESTADO · TEXTO · 24 H</span><p>${s?'“'+esc(s.body)+'”':'<span style="color:var(--m)">Sem estado.</span>'}</p><button class="b s sm" onclick="stComp()">${s?'Editar estado':'Definir estado'}</button></div>`:s?`<div class="stc"><span class="mono">ESTADO · ${ago(s.created_at).toUpperCase()}</span><p>“${esc(s.body)}”</p></div>`:''}
- <div class="row"><button class="b s sm" ${own?'disabled':''} onclick="like(${u.id})">${u.liked?'♥':'♡'} ${u.likes||0}</button><button class="b s sm" onclick="share('${esc(u.name).replace(/'/g,'')}')">Partilhar perfil</button>${own?'':relBtn(u)}</div></div>`;
+ <div class="meta2">${esc(u.curso)}</div><div class="row" style="margin:10px 0">${chips(u)}</div><p>${esc(u.bio)||'<span style="color:var(--m)">Sem descrição.</span>'}</p>${stc}
+ <div class="row"><button class="b s sm" ${own?'disabled':''} onclick="like(${u.id})">${u.liked?'♥':'♡'} ${u.likes||0}</button><button class="b s sm" onclick="share('${esc(u.name).replace(/'/g,'')}')">Partilhar perfil</button>${own?'<button class="b sm" onclick="go(\'conta\')">Definições</button>':relBtn(u)}</div></div>`;
  if(!own)return head+(can()?`<div class="card"><button class="b" style="width:100%" onclick="openChat(${u.id})">Enviar mensagem</button></div>`:'<p class="warn">Estás castigado: não podes enviar mensagens.</p>');
  return head+`<div class="sep mono"><span>EDITAR PERFIL</span></div><div class="card"><label>Nome</label><input id="en" maxlength="60" value="${esc(u.name)}"><label>Descrição (só texto)</label><textarea id="eb" rows="3" maxlength="200">${esc(u.bio)}</textarea>
  <div class="row"><div style="flex:1"><label>Classe</label><select id="ec">${opts(CL,u.classe,clab)}</select></div><div style="flex:1"><label>Sala</label><input id="es" maxlength="10" value="${esc(u.sala)}"></div></div>
@@ -257,6 +305,33 @@ async function saveP(){const b={name:val('en'),bio:val('eb'),classe:+$('#ec').va
  const send=async()=>{try{ME=(await api('PUT','/me',b)).me;await refreshU()}catch(e){alert(e.message)}};
  if(!f)return send();const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=320;const s=Math.min(im.width,im.height);
   c.getContext('2d').drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,320,320);b.foto=c.toDataURL('image/jpeg',.8);send()};im.src=r.result};r.readAsDataURL(f)}
+
+/* ───── DEFINIÇÕES DA CONTA ───── */
+async function loadAcc(){try{ACC=await api('GET','/account');if(V==='conta')render()}catch(e){}}
+const seg=(k,a)=>`<div class="seg">${a.map(([v,l])=>`<button class="${CFG[k]===v?'on':''}" onclick="setCfg('${k}','${v}')">${l}</button>`).join('')}</div>`;
+const segX=(k,a)=>`<div class="seg">${a.map(([v,l])=>`<button class="${XT.me[k]===v?'on':''}" onclick="setX({${k}:'${v}'})">${l}</button>`).join('')}</div>`;
+function contaView(){return `<div class="ph2"><h2>Definições</h2><button class="b s sm" onclick="go('perfil')">‹ Perfil</button></div>
+ <div class="sep mono"><span>APARÊNCIA</span></div><div class="card"><label>Tema</label>${seg('theme',[['auto','Automático'],['dark','Escuro'],['light','Claro']])}
+ <label>Efeitos de aura</label>${seg('fx',[['full','Completos'],['lite','Reduzidos']])}<label>Tamanho do texto</label>${seg('txt',[['normal','Normal'],['big','Grande']])}
+ <p class="mt" style="margin-bottom:0">“Reduzidos” pára as animações e poupa bateria.</p></div>
+ <div class="sep mono"><span>O MEU PERFIL</span></div><div class="card"><label>Cor da aura</label><div class="sw">${AUR.map((a,i)=>`<button class="swb${XT.me.aura===i?' on':''}" style="--a1:${a[1]};--a2:${a[2]}" onclick="setX({aura:${i}})" aria-label="${a[0]}"></button>`).join('')}</div>
+ <p class="mt" style="margin-bottom:0">Todos veem esta cor no teu perfil e nas tuas mensagens.</p></div>
+ <div class="sep mono"><span>PRIVACIDADE</span></div><div class="card"><label>Quem pode ver o meu estado</label>${segX('status_vis',[['todos','Todos'],['amigos','Só amigos']])}
+ <button class="b s sm" onclick="resetHid()">Repor mensagens que apaguei para mim</button></div>
+ <div class="sep mono"><span>CONTA</span></div><div class="card"><div class="mono meta" style="margin-bottom:10px">UTILIZADOR · @${esc(ACC?ACC.username:'…')}</div>
+ <div class="row"><button class="b s sm" onclick="unForm()">Alterar utilizador</button><button class="b s sm" onclick="pwForm()">Alterar palavra-passe</button><button class="b s sm" onclick="logout()">Sair</button></div></div>
+ ${ME.role==='admin'?'':`<div class="sep mono"><span>ZONA DE PERIGO</span></div><div class="card dz"><p class="mt" style="margin-top:0">Apaga a tua conta, as tuas mensagens, o teu estado e os teus dados. Não dá para desfazer.</p><button class="b r sm" onclick="delForm()">Apagar a minha conta</button></div>`}
+ <p class="em mono" style="margin-top:18px">IMTELC CONNECT · v2.1</p>`}
+function setCfg(k,v){CFG[k]=v;sv('cfg',CFG);applyCfg();render()}
+async function setX(o){const n={...XT.me,...o};try{await api('PUT','/extras',n);XT.me=n;XT.auras[ME.id]=n.aura;render();toast('Guardado')}catch(e){toast(e.message)}}
+function resetHid(){Object.keys(HID).filter(k=>k.startsWith(ME.id+':')).forEach(k=>delete HID[k]);sv('hid',HID);toast('Mensagens repostas')}
+const bt=(a,b)=>`<div class="row" style="justify-content:center;margin-top:6px"><button class="b" onclick="${a}">Guardar</button><button class="b s" onclick="closeM()">Cancelar</button></div>`;
+function pwForm(){openM(`<h3>Palavra-passe</h3><p class="mt">Escolhe uma nova com 6 ou mais caracteres.</p><input id="p0" type="password" placeholder="Atual" autocomplete="current-password"><input id="p1" type="password" placeholder="Nova" autocomplete="new-password"><input id="p2" type="password" placeholder="Repetir nova" autocomplete="new-password">${bt('savePw()')}`)}
+async function savePw(){if($('#p1').value!==$('#p2').value)return toast('As palavras-passe não coincidem');try{await api('PUT','/account/password',{old:$('#p0').value,new:$('#p1').value});closeM();toast('Palavra-passe alterada')}catch(e){toast(e.message)}}
+function unForm(){openM(`<h3>Alterar utilizador</h3><p class="mt">3 a 20 letras minúsculas, números, _ ou .</p><input id="u1" placeholder="Novo utilizador" autocapitalize="none" maxlength="20"><input id="u2" type="password" placeholder="Palavra-passe" autocomplete="current-password">${bt('saveUn()')}`)}
+async function saveUn(){try{const r=await api('PUT','/account/username',{username:$('#u1').value,password:$('#u2').value});ACC={...(ACC||{}),username:r.username};closeM();render();toast('Utilizador alterado')}catch(e){toast(e.message)}}
+function delForm(){openM(`<h3>Apagar conta</h3><p class="mt">Escreve a tua palavra-passe para confirmar. Isto apaga tudo e não dá para desfazer.</p><input id="d1" type="password" placeholder="Palavra-passe" autocomplete="current-password"><div class="row" style="justify-content:center"><button class="b r" onclick="doDel()">Apagar para sempre</button><button class="b s" onclick="closeM()">Cancelar</button></div>`)}
+async function doDel(){if(!confirm('Tens a certeza? A conta será apagada de vez.'))return;try{await api('DELETE','/account',{password:$('#d1').value});closeM();logout('Conta apagada.')}catch(e){toast(e.message)}}
 
 /* ───── ADMIN ───── */
 function adminView(){return `<div class="ph2"><h2>Administração</h2><span class="mono">${ADMU.length} CONTAS</span></div>`+ADMU.map(u=>`<div class="card"><div class="row"><b style="flex:1">${esc(u.name)}</b><span class="chip">${esc(u.status)}</span></div>
@@ -279,31 +354,39 @@ function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clea
 /* toque num avatar → foto grande (ou estado, se tiver anel) */
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('.av[data-u]');if(!a)return;e.stopPropagation();e.preventDefault();const id=+a.dataset.u;a.dataset.s?openSt(id):viewPhoto(id)},true);
 function viewPhoto(id){const u=id===ME.id?{...ME,...(USERS.find(x=>x.id===id)||{})}:USERS.find(x=>x.id===id);if(!u)return;const s=stFor(u.id);
- openM(`<div class="pvw">${u.foto?`<img src="${esc(u.foto)}" alt="Foto de ${esc(u.name)}">`:`<div class="big">${esc((u.name||'?')[0])}</div>`}</div><h3>${esc(u.name)}</h3><p class="mono mt" style="margin-bottom:6px">${u.classe}ª · SALA ${esc(u.sala||'-')} · ${esc(u.curso)}</p>${s?`<p class="stx">“${esc(s.body)}”</p>`:''}
- <div class="row" style="justify-content:center;margin-top:10px"><button class="b sm" onclick="closeM();go('perfil',${u.id})">Perfil</button>${u.id!==ME.id&&can()?`<button class="b s sm" onclick="closeM();openChat(${u.id})">Mensagem</button>`:''}<button class="b s sm" onclick="closeM()">Fechar</button></div>`,'ph')}
+ openM(`<div class="pvw" style="${aSt(u.id)}">${u.foto?`<img src="${esc(u.foto)}" alt="Foto de ${esc(u.name)}">`:`<div class="big">${esc((u.name||'?')[0])}</div>`}</div><h3>${esc(u.name)}</h3><p class="mono mt" style="margin-bottom:6px">${u.classe}ª · SALA ${esc(u.sala||'-')} · ${esc(u.curso)}</p>${s&&s.body?`<p class="stx">“${esc(s.body)}”</p>`:''}
+ <div class="row" style="justify-content:center;margin-top:10px"><button class="b sm" onclick="closeM();go('perfil',${u.id})">Perfil</button>${s?`<button class="b s sm" onclick="closeM();openSt(${u.id})">Ver estado</button>`:''}${u.id!==ME.id&&can()?`<button class="b s sm" onclick="closeM();openChat(${u.id})">Mensagem</button>`:''}</div>`,'ph')}
 
-/* ───── ESTADOS: compor / ver ───── */
-async function loadSt(){try{ST=await api('GET','/status');if(!Array.isArray(ST))ST=[]}catch(e){ST=[]}
+/* ───── ESTADOS: carregar / compor / ver ───── */
+async function loadSt(){try{const [s,x]=await Promise.all([api('GET','/status').catch(()=>[]),api('GET','/extras').catch(()=>null)]);ST=Array.isArray(s)?s:[];if(x&&x.me)XT=x}catch(e){}
  if(ME&&!['INPUT','TEXTAREA'].includes(document.activeElement.tagName)&&$('#sv').hidden&&!modal.classList.contains('on'))render()}
-function stComp(){const s=allSt().find(x=>x.user_id===ME.id);
- openM(`<h3>O meu estado</h3><p class="mt mono">SÓ TEXTO · EXPIRA EM 24 H</p><textarea id="sb" rows="4" maxlength="140" placeholder="O que se passa?" oninput="$('#sc').textContent=this.value.length+'/140'">${esc(s?s.body:'')}</textarea><div class="mono mt" id="sc" style="text-align:right;margin:0 0 10px">${s?s.body.length:0}/140</div>
- <div class="row" style="justify-content:center"><button class="b" onclick="postSt()">Publicar</button>${s?'<button class="b r" onclick="delSt()">Apagar</button>':''}<button class="b s" onclick="closeM()">Cancelar</button></div>`)}
-async function postSt(){const b=$('#sb').value.trim();if(!b)return;
- try{await api('POST','/status',{body:b});ST=await api('GET','/status');sv('mst'+ME.id,null);toast('Estado publicado')}
- catch(e){if(e.code===404||e.code===405){sv('mst'+ME.id,{body:b,created_at:new Date().toISOString()});toast('Estado guardado só neste dispositivo (servidor sem /api/status)')}else{toast(e.message);return}}
- closeM();render()}
-async function delSt(){try{await api('DELETE','/status')}catch(e){}ST=ST.filter(s=>s.user_id!==ME.id);sv('mst'+ME.id,null);closeM();render();toast('Estado apagado')}
+function stComp(){const s=allSt().find(x=>x.user_id===ME.id);STF=null;STK=s&&s.has_foto?1:0;
+ openM(`<h3>O meu estado</h3><p class="mt mono">TEXTO E/OU FOTO · DURA 24 H</p><div id="sph"></div><textarea id="sb" rows="3" maxlength="140" placeholder="O que se passa?" oninput="$('#sc').textContent=this.value.length+'/140'">${esc(s?s.body:'')}</textarea><div class="mono mt" id="sc" style="text-align:right;margin:0 0 10px">${s?s.body.length:0}/140</div>
+ <div class="row" style="justify-content:center;margin-bottom:12px"><label class="b s sm" for="sf">Adicionar foto</label><input type="file" id="sf" accept="image/*" hidden onchange="stPick(this)"><button id="srm" class="b s sm" onclick="stRm()" hidden>Tirar foto</button></div>
+ <div class="row" style="justify-content:center"><button class="b" onclick="postSt()">Publicar</button>${s?'<button class="b r" onclick="delSt()">Apagar</button>':''}<button class="b s" onclick="closeM()">Cancelar</button></div><p class="mt" style="margin:12px 0 0">A foto é apagada do servidor passadas 24 horas.</p>`);stPrev()}
+function shrink(im,max){let k=Math.min(1,max/Math.max(im.width,im.height)),q=.72,o;for(let i=0;i<4;i++){const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);o=c.toDataURL('image/jpeg',q);if(o.length<140000)break;k*=.8;q-=.08}return o}
+function stPick(inp){const f=inp.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{STF=shrink(im,900);STK=0;stPrev()};im.onerror=()=>toast('Não consegui abrir essa imagem');im.src=r.result};r.readAsDataURL(f)}
+function stPrev(){const e=$('#sph');if(!e)return;e.innerHTML=STF?`<img class="sp" src="${STF}" alt="">`:STK?'<div class="sp txt">Foto atual mantida</div>':'';$('#srm').hidden=!(STF||STK)}
+function stRm(){STF=null;STK=0;stPrev()}
+async function postSt(){const b=$('#sb').value.trim();if(!b&&!STF&&!STK)return toast('Escreve algo ou escolhe uma foto');
+ try{await api('POST','/status',{body:b,foto:STF||undefined,keep:STK?1:0});SF={};closeM();await loadSt();toast('Estado publicado')}catch(e){toast(e.message)}}
+async function delSt(){try{await api('DELETE','/status')}catch(e){}ST=ST.filter(s=>s.user_id!==ME.id);closeM();render();toast('Estado apagado')}
 function openSt(uid){SQ=allSt();SX=Math.max(0,SQ.findIndex(s=>s.user_id===uid));showSt()}
-function showSt(){clearTimeout(STT);const s=SQ[SX];if(!s)return closeSt();if(s.id){SS[s.id]=1;sv('ss',SS)}
- const u=s.user_id===ME.id?{...ME,...(USERS.find(x=>x.id===ME.id)||{})}:USERS.find(x=>x.id===s.user_id)||{name:s.name,foto:''},e=$('#sv');
- e.hidden=false;e.style.background=sg(s);
- e.innerHTML=`<div class="bars">${SQ.map((x,i)=>`<i class="${i<SX?'d':i===SX?'a':''}"></i>`).join('')}</div><div class="svh">${avatar(u,0,1)}<div style="flex:1"><b>${esc(u.name)}</b><br><small class="mono">${ago(s.created_at)}</small></div><button class="bk" onclick="closeSt()" aria-label="Fechar">×</button></div><div class="svb"><span>${esc(s.body)}</span></div><div class="svt"><button onclick="stGo(-1)" aria-label="Anterior"></button><button onclick="stGo(1)" aria-label="Seguinte"></button></div>`;
+function showSt(){clearTimeout(STT);const s=SQ[SX];if(!s)return closeSt();
+ if(s.user_id!==ME.id&&!seen(s)){s.seen=true;SS[s.id]=1;sv('ss',SS);api('POST','/status/'+s.id+'/view').catch(()=>{})}
+ const u=s.user_id===ME.id?{...ME,...(USERS.find(x=>x.id===ME.id)||{})}:USERS.find(x=>x.id===s.user_id)||{name:s.name,foto:''},e=$('#sv'),ph=s.has_foto;
+ e.hidden=false;e.className='sv'+(ph?' ph':'');e.style.background=ph?'#000':sg(s);
+ e.innerHTML=`<div class="svimg" id="svimg"></div><div class="bars">${SQ.map((x,i)=>`<i class="${i<SX?'d':i===SX?'a':''}"></i>`).join('')}</div><div class="svh">${avatar(u,0,1)}<div style="flex:1"><b>${esc(u.name)}</b><br><small class="mono">${ago(s.created_at)}</small></div><button class="bk" onclick="closeSt()" aria-label="Fechar">×</button></div><div class="svb">${s.body?`<span>${esc(s.body)}</span>`:''}</div><div class="svt"><button onclick="stGo(-1)" aria-label="Anterior"></button><button onclick="stGo(1)" aria-label="Seguinte"></button></div><div class="svf">${s.user_id===ME.id?`<button class="b s sm" style="color:#fff;border-color:#fff" onclick="viewers(${s.id})">Visto por ${s.views||0}</button>`:''}</div>`;
+ if(ph){const put=d=>{if(SQ[SX]===s){const i=$('#svimg');if(i)i.style.backgroundImage=`url("${d}")`}};if(SF[s.id])put(SF[s.id]);else api('GET','/status/'+s.id+'/foto').then(r=>{SF[s.id]=r.foto;put(r.foto)}).catch(()=>{})}
  STT=setTimeout(()=>stGo(1),6000)}
 function stGo(d){SX+=d;if(SX<0)SX=0;if(SX>=SQ.length)return closeSt();showSt()}
 function closeSt(){clearTimeout(STT);$('#sv').hidden=true;render()}
+async function viewers(id){clearTimeout(STT);let r=[];try{r=await api('GET','/status/'+id+'/views')}catch(e){}
+ openM(`<h3>Visto por ${r.length}</h3><div class="col" style="text-align:left;margin:12px 0">${r.map(v=>`<div class="row" style="justify-content:space-between"><b>${esc(v.name)}</b><small class="mono meta">${ago(v.created_at)}</small></div>`).join('')||'<p class="mt">Ainda ninguém viu.</p>'}</div><button class="b s" onclick="closeM();showSt()">Fechar</button>`)}
 function strip(){const a=allSt(),me=a.find(s=>s.user_id===ME.id),oth=a.filter(s=>s.user_id!==ME.id),meu={...ME,...(USERS.find(x=>x.id===ME.id)||{})};
- return `<div class="sep mono"><span>ESTADOS</span></div><div class="stp"><div class="stt" onclick="stComp()"><div class="avw">${avatar(meu,1,1)}${me?'':'<i class="plus">+</i>'}</div><span>O meu</span></div>`
- +oth.map(s=>{const u=USERS.find(x=>x.id===s.user_id)||{id:s.user_id,name:s.name,foto:''};return `<div class="stt" onclick="openSt(${s.user_id})"><div class="avw">${avatar(u,1,1)}</div><span>${esc((u.name||'').split(' ')[0])}</span></div>`}).join('')+`</div>`}
+ return `<div class="sep mono"><span>ESTADOS · 24 H</span></div><div class="stp"><div class="stt" onclick="${me?`openSt(${ME.id})`:'stComp()'}"><div class="avw">${avatar(meu,1,1)}<i class="plus" onclick="event.stopPropagation();stComp()">+</i></div><span>O meu</span></div>`
+ +oth.map(s=>{const u=USERS.find(x=>x.id===s.user_id)||{id:s.user_id,name:s.name,foto:''};return `<div class="stt" onclick="openSt(${s.user_id})"><div class="avw">${avatar(u,1,1)}</div><span>${esc((u.name||'').split(' ')[0])}</span></div>`}).join('')
+ +(oth.length?'':'<span class="mono meta" style="align-self:center">Ninguém mais publicou estado.</span>')+`</div>`}
 
 /* ───── CHAT ───── */
 const dayLab=t=>{const d=new Date(t),n=new Date(),y=new Date(Date.now()-864e5);return d.toDateString()===n.toDateString()?'Hoje':d.toDateString()===y.toDateString()?'Ontem':d.toLocaleDateString('pt-PT',{day:'numeric',month:'long'})};
@@ -320,13 +403,13 @@ const vis=l=>l.filter(m=>!HID[hk((C==='g'?'g':'d')+m.id)]&&!expired(m));
 const chatHtml=()=>{const x=TMP[tk()],o=x&&TMO.find(q=>q[0]===x.s);return (x?`<div class="sys">⏱ TEMPORÁRIAS · ${o?o[1].toUpperCase():''}</div>`:'')+bub(vis(items()))};
 function bub(list){let h='',day='',pu=null;list.forEach(m=>{const own=m.uid===ME.id,d=dayLab(m.t);if(d!==day){h+=`<div class="ds"><span>${esc(d)}</span></div>`;day=d;pu=null}
  const first=pu!==m.uid;pu=m.uid;const u=USERS.find(x=>x.id===m.uid)||{name:m.name,foto:''},g=C==='g';
- h+=`<div class="bw${own?' me':''}${first?' f':''}" id="m${m.id}">${own||!g?'':first?avatar({...u,name:m.name||u.name}):'<span class="av sp"></span>'}<div class="bb">${first&&!own&&g?`<div class="bn">${esc(m.name)}</div>`:''}<span>${esc(m.body)}</span><small>${hm(m.t)} <button class="mo" onclick="msgSheet('${g?'g':'d'}${m.id}')" aria-label="Opções">⋯</button>${g&&ME.role==='admin'?` <a onclick="delMsg(${m.id})" style="cursor:pointer">✕</a>`:''}</small></div></div>`});
+ h+=`<div class="bw${own?' me':''}${first?' f':''}" id="m${m.id}">${own||!g?'':first?avatar({...u,name:m.name||u.name}):'<span class="av sp2"></span>'}<div class="bb">${first&&!own&&g?`<div class="bn">${esc(m.name)}</div>`:''}<span>${esc(m.body)}</span><small>${hm(m.t)} <button class="mo" onclick="msgSheet('${g?'g':'d'}${m.id}')" aria-label="Opções">⋯</button>${g&&ME.role==='admin'?` <a onclick="delMsg(${m.id})" style="cursor:pointer">✕</a>`:''}</small></div></div>`});
  return h||'<p class="em">Ainda não há mensagens. Diz olá! 👋</p>'}
 function convView(){const g=C==='g',u=g?null:USERS.find(x=>x.id===C),s=g?null:stFor(C),
- head=g?`<div class="av" style="background:var(--v);cursor:default"><svg width="24" height="28"><use href="#logo"/></svg></div><div><b>Chat colectivo</b><br><small id="on">${ON} online</small></div>`:`<div class="row" style="cursor:pointer;flex-wrap:nowrap" onclick="go('perfil',${C})">${u?avatar(u):''}<div><b>${esc(u?u.name:'Utilizador')}</b><br><small>${s?esc(s.body.slice(0,38)):u?esc(u.curso):''}</small></div></div>`;
- return `<div class="cv"><div class="ch"><button class="bk" onclick="C=null;render()" aria-label="Voltar">‹</button>${head}<button class="tb${TMP[tk()]?' on':''}" onclick="tmpSheet()" aria-label="Mensagens temporárias"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 3h6"/></svg></button></div><div id="chatbox" class="cb">${chatHtml()}</div>
+ head=g?`<div class="av" style="background:var(--v);cursor:default"><svg width="24" height="28"><use href="#logo"/></svg></div><div><b>Chat colectivo</b><br><small id="on">${ON} online</small></div>`:`<div class="row" style="cursor:pointer;flex-wrap:nowrap" onclick="go('perfil',${C})">${u?avatar(u):''}<div><b>${esc(u?u.name:'Utilizador')}</b><br><small>${s&&s.body?esc(s.body.slice(0,38)):u?esc(u.curso):''}</small></div></div>`;
+ return `<div class="cv" style="${aSt(ME.id)}"><div class="ch"><button class="bk" onclick="C=null;render()" aria-label="Voltar">‹</button>${head}<button class="tb${TMP[tk()]?' on':''}" onclick="tmpSheet()" aria-label="Mensagens temporárias"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 3h6"/></svg></button></div><div id="chatbox" class="cb">${chatHtml()}</div>
  ${can()?`<div class="cin"><input id="cm" maxlength="300" placeholder="Mensagem" autocomplete="off" onkeydown="if(event.key==='Enter')send()"><button onclick="send()" aria-label="Enviar"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 20l18-8L3 4v6l11 2-11 2z" fill="#fff"/></svg></button></div>`:'<div class="cin"><span class="warn">Estás castigado: podes ler, mas não podes enviar mensagens.</span></div>'}</div>`}
-function listView(){if(!STL){STL=1;loadSt()}
+function listView(){
  const req=USERS.filter(u=>u.rel==='recebido'),peers={};DMS.forEach(d=>peers[d.from_id===ME.id?d.to_id:d.from_id]=d);
  const ids=Object.keys(peers).sort((a,b)=>peers[b].id-peers[a].id),lg=MSGS[MSGS.length-1];
  const row=(on,av,nm,pv,t,n)=>`<div class="ci" onclick="${on}">${av}<div class="cx"><div class="r1"><b>${nm}</b><small>${t?hm(t):''}</small></div><div class="r1"><span class="pv">${pv}</span>${n?`<span class="bd">${n}</span>`:''}</div></div></div>`;
@@ -359,7 +442,7 @@ function tmpSheet(){const x=TMP[tk()],cur=x?x.s:0;
  openM(`<h3>Mensagens temporárias</h3><p class="mt">As mensagens novas desta conversa desaparecem após o tempo escolhido.</p><div class="col">${TMO.map(([s,t])=>`<button class="b ${s===cur?'':'s'}" onclick="setTmp(${s})">${t}</button>`).join('')}</div>`)}
 function setTmp(s){const k=tk();if(s)TMP[k]={s,since:Date.now()};else delete TMP[k];sv('tmp',TMP);api('PUT','/timer/'+C,{secs:s}).catch(()=>{});closeM();render();toast(s?'Temporárias ativadas':'Temporárias desativadas')}
 setInterval(()=>{if(ME&&V==='chat'&&C!==null&&TMP[tk()])refreshChat()},15000);
-boot();
+applyCfg();boot();
 </script>
 </body>
 </html>
