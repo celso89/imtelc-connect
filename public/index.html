@@ -38,6 +38,21 @@ nav button.on{color:var(--v2);font-weight:600;box-shadow:inset 0 3px var(--v2)}
 #modal.on{display:grid}#modal .card{max-width:340px;width:100%;text-align:center;margin:0}
 #qr{display:grid;place-items:center;padding:10px;background:#fff;border-radius:12px;margin:10px 0}
 .warn{color:#b3261e;font-size:14px}
+.cv{position:fixed;inset:0;z-index:7;background:var(--bg);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
+.ch{display:flex;align-items:center;gap:10px;background:var(--v);color:#fff;padding:8px 12px}.ch .av{width:40px;height:40px;font-size:16px}.ch small{opacity:.8}
+.bk{background:none;border:0;color:#fff;font-size:34px;line-height:1;padding:0 6px;cursor:pointer}
+.cb{flex:1;overflow:auto;padding:10px 10px 6px;display:flex;flex-direction:column;gap:3px;max-width:720px;width:100%;margin:0 auto}.cb>:first-child{margin-top:auto}
+.bw{display:flex;align-items:flex-end;gap:6px}.bw.me{justify-content:flex-end}.bw.f{margin-top:8px}.bw .av{width:30px;height:30px;font-size:13px}.av.sp{background:none}
+.bb{max-width:78%;background:var(--card);border:1px solid var(--l);padding:6px 10px 4px;border-radius:14px 14px 14px 4px;overflow-wrap:anywhere}
+.me .bb{background:var(--v2);color:#fff;border-color:var(--v2);border-radius:14px 14px 4px 14px}
+.bn{font-size:13px;font-weight:600;color:var(--v2)}.bb small{display:block;text-align:right;font-size:11px;opacity:.65;margin-top:1px}
+.ds{text-align:center;margin:10px 0 4px}.ds span{background:var(--l);color:var(--m);font-size:12px;padding:2px 10px;border-radius:99px}
+.cin{display:flex;gap:8px;align-items:center;background:var(--card);border-top:1px solid var(--l);padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px))}
+.cin input{margin:0;border-radius:22px;flex:1}.cin button{width:44px;height:44px;border-radius:50%;border:0;background:var(--v);cursor:pointer;display:grid;place-items:center;flex:none}
+.cl{background:var(--card);border:1px solid var(--l);border-radius:14px;overflow:hidden}.ci{display:flex;gap:12px;padding:10px 12px;border-bottom:1px solid var(--l);cursor:pointer;align-items:center}.ci:last-child{border:0}
+.cx{flex:1;min-width:0}.r1{display:flex;justify-content:space-between;gap:8px;align-items:center}.r1 small{color:var(--m);font-weight:400}
+.pv{color:var(--m);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bd{background:var(--v2);color:#fff;border-radius:99px;font-size:12px;padding:0 7px;min-width:20px;text-align:center;margin-left:4px;display:inline-block}.em{color:var(--m);text-align:center;font-size:14px}
 </style>
 </head>
 <body>
@@ -59,7 +74,8 @@ nav button.on{color:var(--v2);font-weight:600;box-shadow:inset 0 3px var(--v2)}
 const EST=['Inteligente','Estudioso(a)','Engraçado(a)','Bonito(a)','Simpático(a)','Líder','Artista','Atleta'],CUR=['Electrónica e Telecomunicações','Informática'],CL=[10,11,12,13];
 const cargo=c=>c==12?'Pré-finalista':c==13?'Finalista':'';
 let T=null;try{T=localStorage.getItem('tk')}catch(e){}
-let ME=null,USERS=[],MSGS=[],DMS=[],V='chat',P=null,A='login',ERR='',SOCK=null,ON=0,QS='';
+let C=null,RD={},ME=null,USERS=[],MSGS=[],DMS=[],ADMU=[],V='chat',P=null,A='login',ERR='',SOCK=null,ON=0,QS='';
+try{RD=JSON.parse(localStorage.getItem('rd'))||{}}catch(e){}
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),val=id=>$('#'+id).value.trim();
 const hm=t=>new Date(t).toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit'});
 const opts=(a,v,f=x=>x)=>a.map(x=>`<option value="${esc(x)}"${x==v?' selected':''}>${esc(f(x))}</option>`).join('');
@@ -74,22 +90,22 @@ async function api(m,u,b){const r=await fetch('/api'+u,{method:m,headers:{'Conte
 async function load(){[USERS,MSGS,DMS]=await Promise.all([api('GET','/users'),api('GET','/messages'),api('GET','/dms')]);ME=(await api('GET','/me')).me}
 function logout(msg){T=null;try{localStorage.removeItem('tk')}catch(e){}if(SOCK)SOCK.disconnect();SOCK=null;ME=null;ERR=msg||'';render()}
 function connect(){if(SOCK)SOCK.disconnect();SOCK=io({auth:{token:T}});
- SOCK.on('msg',m=>{MSGS.push(m);if(MSGS.length>150)MSGS.shift();if(V==='chat'&&$('#chatbox')){$('#empty')?.remove();$('#chatbox').insertAdjacentHTML('beforeend',msgHtml(m));$('#chatbox').scrollTop=1e9}});
- SOCK.on('del',id=>{MSGS=MSGS.filter(m=>m.id!==id);document.getElementById('m'+id)?.remove()});
- SOCK.on('dm',d=>{DMS.push(d);if(V==='perfil'&&$('#th'))$('#th').innerHTML=thread(P);else if(V==='caixa')render();else nav.innerHTML=navHtml()});
+ SOCK.on('msg',m=>{MSGS.push(m);if(MSGS.length>150)MSGS.shift();refreshChat()});
+ SOCK.on('del',id=>{MSGS=MSGS.filter(m=>+m.id!==+id);refreshChat()});
+ SOCK.on('dm',d=>{DMS.push(d);refreshChat()});
  SOCK.on('online',n=>{ON=n;const e=$('#on');if(e)e.textContent=n+' online'});
  SOCK.on('refresh',async()=>{try{await load();if(!['INPUT','TEXTAREA'].includes(document.activeElement.tagName))render()}catch(e){}});
  SOCK.on('blocked',()=>{ME.status='castigado';render()});SOCK.on('kick',()=>logout('A tua conta foi suspensa ou removida.'));
  SOCK.on('connect_error',e=>{if(e.message==='auth')logout('Sessão expirada.')})}
 async function start(){connect();await load();render()}
 async function boot(){if(T){try{await start();return}catch(e){logout()}}render()}
-async function go(k,id){V=k;P=id||null;render()}
+async function go(k,id){V=k;C=null;P=id||null;if(k==='admin')try{ADMU=await api('GET','/admin/users')}catch(e){alert(e.message)}render()}
 const pend=()=>USERS.filter(u=>u.rel==='recebido').length;
-const navHtml=()=>[['chat','Chat'],['pessoas','Pessoas'],['caixa','Caixa'+(pend()?' ('+pend()+')':'')],['perfil','Perfil']].map(([k,t])=>`<button class="${V===k?'on':''}" onclick="go('${k}')">${t}</button>`).join('');
+const navHtml=()=>{const n=unAll()+pend();return [['chat','Chats'+(n?`<span class="bd">${n}</span>`:'')],['pessoas','Pessoas'],['perfil','Perfil'],...(ME.role==='admin'?[['admin','Admin']]:[])].map(([k,t])=>`<button class="${V===k?'on':''}" onclick="go('${k}')">${t}</button>`).join('')};
 function render(){
  if(!ME){nav.innerHTML='';app.innerHTML=authView();return}
- nav.innerHTML=navHtml();app.innerHTML=({chat:chatView,pessoas:peopleView,caixa:inboxView,perfil:()=>profView(P)})[V]();
- if($('#chatbox'))$('#chatbox').scrollTop=1e9}
+ nav.innerHTML=navHtml();app.innerHTML=({chat:chatView,pessoas:peopleView,perfil:()=>profView(P),admin:adminView})[V]();
+ const b=$('#chatbox');if(b){b.scrollTop=1e9;markRead()}}
 function authView(){const reg=A==='reg';
  return `<div class="hero"><svg aria-label="Logótipo IMTELC"><use href="#logo"/></svg><h2>IMTELC Connect</h2><p>Ensino médio · 10ª a 13ª classe</p></div>
  <div class="card"><h2>${reg?'Criar conta':'Entrar'}</h2>${ERR?`<p class="warn">${esc(ERR)}</p>`:''}
@@ -100,10 +116,7 @@ function authView(){const reg=A==='reg';
 async function doAuth(){const reg=A==='reg';try{const b={username:val('us'),password:$('#pw').value};
  if(reg)Object.assign(b,{name:val('n'),genero:$('#g').value,classe:+$('#c').value,sala:val('s'),curso:$('#cu').value,estados:checked()});
  const r=await api('POST',reg?'/register':'/login',b);T=r.token;try{localStorage.setItem('tk',T)}catch(e){}ERR='';V=reg?'perfil':'chat';await start()}catch(e){ERR=e.message;render()}}
-const msgHtml=m=>`<div class="msg" id="m${m.id}"><b>${esc(m.name)}</b> <small>${hm(m.created_at)}</small><div>${esc(m.body)}</div></div>`;
-function chatView(){return `<div class="card"><h3>Chat colectivo <small id="on" style="color:var(--m);font-weight:400">${ON} online</small></h3><div id="chatbox">${MSGS.map(msgHtml).join('')||'<p id="empty" style="color:var(--m)">Ainda não há mensagens. Escreve a primeira.</p>'}</div>
- ${can()?'<div class="row" style="margin-top:10px"><input id="cm" style="flex:1" maxlength="300" placeholder="Escreve uma mensagem" onkeydown="if(event.key===\'Enter\')sendC()"><button class="b" onclick="sendC()">Enviar</button></div>':'<p class="warn">Estás castigado: podes ler, mas não podes enviar mensagens.</p>'}</div>`}
-function sendC(){const x=val('cm');if(x&&can()&&SOCK){SOCK.emit('msg',x);$('#cm').value=''}}
+async function delMsg(id){try{await api('DELETE','/admin/message/'+id)}catch(e){alert(e.message)}}
 function plist(){const f=QS.toLowerCase();return USERS.filter(u=>u.id!==ME.id&&u.name.toLowerCase().includes(f)).map(u=>`<div class="card"><div class="row" onclick="go('perfil',${u.id})" style="cursor:pointer">${avatar(u)}<div><b>${esc(u.name)}</b><br><small style="color:var(--m)">${esc(u.curso)} · ${u.classe}ª · sala ${esc(u.sala||'-')}</small></div></div>
  <div class="row" style="margin:8px 0">${chips(u)}</div><div class="row">${relBtn(u)}<button class="b s sm" onclick="go('perfil',${u.id})">Ver perfil</button></div></div>`).join('')||'<p style="color:var(--m)">Ninguém encontrado.</p>'}
 function peopleView(){return `<h2 style="margin:4px 0 12px">Pessoas</h2><input placeholder="Procurar por nome" value="${esc(QS)}" oninput="QS=this.value;$('#pl').innerHTML=plist()"><div id="pl">${plist()}</div>`}
@@ -113,26 +126,23 @@ async function refreshU(){USERS=await api('GET','/users');render()}
 async function friend(id){try{await api('POST','/friend/'+id);await refreshU()}catch(e){alert(e.message)}}
 async function reject(id){await api('POST','/friend/'+id+'/reject');await refreshU()}
 async function like(id){await api('POST','/like/'+id);await refreshU()}
-function inboxView(){const req=USERS.filter(u=>u.rel==='recebido'),peers={};DMS.forEach(d=>peers[d.from_id===ME.id?d.to_id:d.from_id]=d);
- const ids=Object.keys(peers).reverse();
- return `<div class="card"><h3>Pedidos de amizade</h3>${req.map(u=>`<div class="row" style="margin-top:8px"><b style="flex:1">${esc(u.name)}</b><button class="b sm" onclick="friend(${u.id})">Aceitar</button><button class="b s sm" onclick="reject(${u.id})">Recusar</button></div>`).join('')||'<p style="color:var(--m)">Sem pedidos novos.</p>'}</div>
- <div class="card"><h3>Conversas privadas</h3>${ids.map(id=>{const u=USERS.find(x=>x.id==id),d=peers[id];return u?`<div class="msg" style="cursor:pointer" onclick="go('perfil',${u.id})"><b>${esc(u.name)}</b> <small>${hm(d.created_at)}</small><div>${d.from_id===ME.id?'Tu: ':''}${esc(d.body)}</div></div>`:''}).join('')||'<p style="color:var(--m)">Ainda não tens conversas. Abre o perfil de alguém para enviar mensagem.</p>'}</div>`}
-const thread=id=>DMS.filter(d=>d.from_id===id||d.to_id===id).map(d=>`<div class="msg"><b>${d.from_id===ME.id?'Tu':esc((USERS.find(u=>u.id===id)||{}).name)}</b> <small>${hm(d.created_at)}</small><div>${esc(d.body)}</div></div>`).join('')||'<p style="color:var(--m)">Sem mensagens ainda.</p>';
 function profView(id){const own=!id||id===ME.id,u=own?{...ME,...(USERS.find(x=>x.id===ME.id)||{})}:USERS.find(x=>x.id===id);if(!u)return '<p>Perfil não encontrado.</p>';
  const head=`<div class="card"><div class="row">${avatar(u)}<div style="flex:1"><h2>${esc(u.name)}</h2><small style="color:var(--m)">${u.genero==='F'?'Feminino':'Masculino'} · ${esc(u.curso)}<br>${u.classe}ª classe · sala ${esc(u.sala||'-')}</small></div></div>
  <div class="row" style="margin:10px 0">${chips(u)}</div><p>${esc(u.bio)||'<span style="color:var(--m)">Sem descrição.</span>'}</p>
  <div class="row"><button class="b s sm" ${own?'disabled':''} onclick="like(${u.id})">${u.liked?'♥':'♡'} ${u.likes||0}</button><button class="b s sm" onclick="share('${esc(u.name).replace(/'/g,'')}')">Partilhar perfil</button>${own?'':relBtn(u)}</div></div>`;
- if(!own)return head+`<div class="card"><h3>Mensagens privadas</h3><div id="th" style="max-height:40vh;overflow:auto">${thread(u.id)}</div>${can()?`<div class="row" style="margin-top:10px"><input id="dm" style="flex:1" maxlength="300" placeholder="Escreve só texto" onkeydown="if(event.key==='Enter')sendDM(${u.id})"><button class="b" onclick="sendDM(${u.id})">Enviar</button></div>`:'<p class="warn">Estás castigado: não podes enviar mensagens.</p>'}</div>`;
+ if(!own)return head+(can()?`<div class="card"><button class="b" style="width:100%" onclick="openChat(${u.id})">Enviar mensagem</button></div>`:'<p class="warn">Estás castigado: não podes enviar mensagens.</p>');
  return head+`<div class="card"><h3>Editar perfil</h3><label>Nome</label><input id="en" maxlength="60" value="${esc(u.name)}"><label>Descrição (só texto)</label><textarea id="eb" rows="3" maxlength="200">${esc(u.bio)}</textarea>
  <div class="row"><div style="flex:1"><label>Classe</label><select id="ec">${opts(CL,u.classe,clab)}</select></div><div style="flex:1"><label>Sala</label><input id="es" maxlength="10" value="${esc(u.sala)}"></div></div>
  <label>Curso</label><select id="ecu">${opts(CUR,u.curso)}</select><label>Género</label><select id="eg"><option value="M"${u.genero==='M'?' selected':''}>Masculino</option><option value="F"${u.genero==='F'?' selected':''}>Feminino</option></select>
  <label>Como te descreves?</label><div style="margin:6px 0 12px">${chk(u.estados||[])}</div><label>Foto de perfil</label><input type="file" id="ef" accept="image/*">
  <div class="row"><button class="b" onclick="saveP()">Guardar</button><button class="b s" onclick="logout()">Sair</button></div></div>`}
-async function sendDM(id){const x=val('dm');if(!x)return;try{await api('POST','/dm/'+id,{body:x});$('#dm').value=''}catch(e){alert(e.message)}}
 async function saveP(){const b={name:val('en'),bio:val('eb'),classe:+$('#ec').value,sala:val('es'),curso:$('#ecu').value,genero:$('#eg').value,estados:checked()},f=$('#ef').files[0];
  const send=async()=>{try{ME=(await api('PUT','/me',b)).me;await refreshU()}catch(e){alert(e.message)}};
  if(!f)return send();const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=160;const s=Math.min(im.width,im.height);
   c.getContext('2d').drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,160,160);b.foto=c.toDataURL('image/jpeg',.8);send()};im.src=r.result};r.readAsDataURL(f)}
+function adminView(){return `<h2 style="margin:4px 0 12px">Administração</h2>`+ADMU.map(u=>`<div class="card"><div class="row"><b style="flex:1">${esc(u.name)}</b><span class="chip">${esc(u.status)}</span></div>
+ <small style="color:var(--m)">@${esc(u.username)} · ${u.classe}ª · avisos: ${u.avisos}</small>${u.role==='admin'?'<div><span class="chip">administrador</span></div>':`<div class="row" style="margin-top:8px">${[['avisar','Avisar'],['castigar','Castigar'],['suspender','Suspender'],['reativar','Reativar']].map(([a,t])=>`<button class="b s sm" onclick="adm(${u.id},'${a}')">${t}</button>`).join('')}<button class="b r sm" onclick="adm(${u.id},'remover')">Remover</button></div>`}</div>`).join('')}
+async function adm(id,a){if(a==='remover'&&!confirm('Remover esta conta definitivamente?'))return;try{await api('POST','/admin/'+id+'/'+a);ADMU=await api('GET','/admin/users');USERS=await api('GET','/users');render()}catch(e){alert(e.message)}}
 function share(who){const url=location.origin+'/',tx=encodeURIComponent((who?'Vê o perfil de '+who+' no ':'Junta-te ao ')+'IMTELC Connect: '),u=encodeURIComponent(url);
  mbox.innerHTML=`<h3>Partilhar</h3><div id="qr"></div><small style="color:var(--m)">${esc(url)}</small><div class="row" style="justify-content:center;margin-top:12px">
  <a class="b sm" style="text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/?text=${tx}${u}">WhatsApp</a><a class="b sm" style="text-decoration:none" target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=${u}">Facebook</a>
@@ -140,6 +150,33 @@ function share(who){const url=location.origin+'/',tx=encodeURIComponent((who?'V�
  <p id="cpm" style="color:var(--m);font-size:13px;margin:10px 0 0">TikTok e Instagram não aceitam partilha direta por link: copia o link e cola lá.</p>`;modal.classList.add('on');
  try{new QRCode($('#qr'),{text:url,width:240,height:240,colorDark:'#7b1230',colorLight:'#ffffff'})}catch(e){$('#qr').textContent='QR indisponível'}}
 function cp(t){try{navigator.clipboard.writeText(t).then(()=>$('#cpm').textContent='Link copiado. Cola-o no TikTok ou Instagram.')}catch(e){$('#cpm').textContent=t}}
+
+const dayLab=t=>{const d=new Date(t),n=new Date(),y=new Date(Date.now()-864e5);return d.toDateString()===n.toDateString()?'Hoje':d.toDateString()===y.toDateString()?'Ontem':d.toLocaleDateString('pt-PT',{day:'numeric',month:'long'})};
+const rk=()=>C==='g'?'g':'d'+C;
+const items=()=>C==='g'?MSGS.map(m=>({id:m.id,uid:m.user_id,name:m.name,body:m.body,t:m.created_at})):DMS.filter(d=>d.from_id===C||d.to_id===C).map(d=>({id:d.id,uid:d.from_id,name:'',body:d.body,t:d.created_at}));
+function markRead(){if(C===null)return;const l=items(),id=l.length?+l[l.length-1].id:0;if((RD[rk()]||0)<id){RD[rk()]=id;try{localStorage.setItem('rd',JSON.stringify(RD))}catch(e){}}}
+const unG=()=>MSGS.filter(m=>+m.id>(RD.g||0)&&m.user_id!==ME.id&&!(V==='chat'&&C==='g')).length;
+const unD=p=>DMS.filter(d=>d.from_id===p&&+d.id>(RD['d'+p]||0)&&!(V==='chat'&&C===p)).length;
+const unAll=()=>unG()+[...new Set(DMS.map(d=>d.from_id===ME.id?d.to_id:d.from_id))].reduce((s,p)=>s+unD(p),0);
+function bub(list){let h='',day='',pu=null;list.forEach(m=>{const own=m.uid===ME.id,d=dayLab(m.t);if(d!==day){h+=`<div class="ds"><span>${esc(d)}</span></div>`;day=d;pu=null}
+ const first=pu!==m.uid;pu=m.uid;const u=USERS.find(x=>x.id===m.uid)||{name:m.name,foto:''},g=C==='g';
+ h+=`<div class="bw${own?' me':''}${first?' f':''}" id="m${m.id}">${own||!g?'':first?avatar({...u,name:m.name||u.name}):'<span class="av sp"></span>'}<div class="bb">${first&&!own&&g?`<div class="bn">${esc(m.name)}</div>`:''}<span>${esc(m.body)}</span><small>${hm(m.t)}${g&&ME.role==='admin'?` <a onclick="delMsg(${m.id})" style="cursor:pointer">✕</a>`:''}</small></div></div>`});
+ return h||'<p class="em">Ainda não há mensagens. Diz olá! 👋</p>'}
+function convView(){const g=C==='g',u=g?null:USERS.find(x=>x.id===C),
+ head=g?`<div class="av" style="background:var(--v)"><svg width="24" height="28"><use href="#logo"/></svg></div><div><b>Chat colectivo</b><br><small id="on">${ON} online</small></div>`:`<div class="row" style="cursor:pointer;flex-wrap:nowrap" onclick="go('perfil',${C})">${u?avatar(u):''}<div><b>${esc(u?u.name:'Utilizador')}</b><br><small>${u?esc(u.curso):''}</small></div></div>`;
+ return `<div class="cv"><div class="ch"><button class="bk" onclick="C=null;render()" aria-label="Voltar">‹</button>${head}</div><div id="chatbox" class="cb">${bub(items())}</div>
+ ${can()?`<div class="cin"><input id="cm" maxlength="300" placeholder="Mensagem" autocomplete="off" onkeydown="if(event.key==='Enter')send()"><button onclick="send()" aria-label="Enviar"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M3 20l18-8L3 4v6l11 2-11 2z" fill="#fff"/></svg></button></div>`:'<div class="cin"><span class="warn">Estás castigado: podes ler, mas não podes enviar mensagens.</span></div>'}</div>`}
+function listView(){const req=USERS.filter(u=>u.rel==='recebido'),peers={};DMS.forEach(d=>peers[d.from_id===ME.id?d.to_id:d.from_id]=d);
+ const ids=Object.keys(peers).sort((a,b)=>peers[b].id-peers[a].id),lg=MSGS[MSGS.length-1];
+ const row=(on,av,nm,pv,t,n)=>`<div class="ci" onclick="${on}">${av}<div class="cx"><div class="r1"><b>${nm}</b><small>${t?hm(t):''}</small></div><div class="r1"><span class="pv">${pv}</span>${n?`<span class="bd">${n}</span>`:''}</div></div></div>`;
+ return `<h2 style="margin:4px 0 10px">Chats</h2>${req.length?`<div class="card"><b>Pedidos de amizade</b>${req.map(u=>`<div class="row" style="margin-top:8px"><b style="flex:1">${esc(u.name)}</b><button class="b sm" onclick="friend(${u.id})">Aceitar</button><button class="b s sm" onclick="reject(${u.id})">Recusar</button></div>`).join('')}</div>`:''}<div class="cl">`
+ +row("openChat('g')",'<div class="av" style="background:var(--v)"><svg width="26" height="30"><use href="#logo"/></svg></div>','Chat colectivo '+'<small>· '+ON+' online</small>',lg?esc(lg.name)+': '+esc(lg.body):'Sê o primeiro a escrever',lg&&lg.created_at,unG())
+ +ids.map(id=>{const u=USERS.find(x=>x.id==id),d=peers[id];return u?row(`openChat(${u.id})`,avatar(u),esc(u.name),(d.from_id===ME.id?'Tu: ':'')+esc(d.body),d.created_at,unD(u.id)):''}).join('')
+ +`</div><p class="em">Para uma conversa privada, abre o perfil de alguém em <b>Pessoas</b> e toca em Enviar mensagem.</p>`}
+const chatView=()=>C===null?listView():convView();
+function openChat(c){C=c;V='chat';render()}
+async function send(){const i=$('#cm'),x=i.value.trim();if(!x||!can())return;i.value='';try{if(C==='g'){if(SOCK)SOCK.emit('msg',x)}else await api('POST','/dm/'+C,{body:x})}catch(e){alert(e.message);i.value=x}}
+function refreshChat(){if(V!=='chat'||C===null){nav.innerHTML=navHtml();if(V==='chat')render();return}const b=$('#chatbox');if(!b)return;const nb=b.scrollHeight-b.scrollTop-b.clientHeight<90;b.innerHTML=bub(items());if(nb)b.scrollTop=1e9;markRead()}
 boot();
 </script>
 </body>
