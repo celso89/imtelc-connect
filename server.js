@@ -19,6 +19,8 @@ for (const s of [
  `CREATE TABLE IF NOT EXISTS events(id serial PRIMARY KEY,user_id int,title text,body text,image text,starts_at timestamptz,created_at timestamptz DEFAULT now())`,
  `CREATE TABLE IF NOT EXISTS quizzes(id serial PRIMARY KEY,title text,questions jsonb,user_id int,created_at timestamptz DEFAULT now())`,
  `CREATE TABLE IF NOT EXISTS quiz_scores(quiz_id int,user_id int,score int,total int,PRIMARY KEY(quiz_id,user_id))`,
+ `DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='users_role_ok') THEN ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check; ALTER TABLE users ADD CONSTRAINT users_role_ok CHECK (role = ANY (ARRAY['aluno','mod','admin'])); END IF; END $$`,
+ `DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='users_status_ok') THEN ALTER TABLE users DROP CONSTRAINT IF EXISTS users_status_check; ALTER TABLE users ADD CONSTRAINT users_status_ok CHECK (status = ANY (ARRAY['ativo','castigado','suspenso','banido'])); END IF; END $$`,
  `CREATE INDEX IF NOT EXISTS i_dms ON dms(from_id,to_id,id)`, `CREATE INDEX IF NOT EXISTS i_gm ON group_msgs(group_id,id)`,
  `CREATE INDEX IF NOT EXISTS i_st ON statuses(expires_at)`, `CREATE INDEX IF NOT EXISTS i_media ON media(expires_at)`,
  `CREATE UNIQUE INDEX IF NOT EXISTS u_like ON likes(from_id,to_id)`, `CREATE INDEX IF NOT EXISTS i_fr ON friendships(a,b)`
@@ -216,9 +218,9 @@ app.post('/api/quizzes/:id/answer', auth, wrap(async (rq, rs) => {
 app.get('/api/admin/users', auth, adm, wrap(async (rq, rs) => rs.json(await q('SELECT id,username,name,classe,role,status,avisos FROM users ORDER BY id'))));
 app.post('/api/admin/:id/:a', auth, adm, wrap(async (rq, rs) => {
   const id = +rq.params.id, a = rq.params.a, [t] = await q('SELECT * FROM users WHERE id=$1', [id]);
-  if (!t) return err(rs, 404, 'Não existe.'); if (t.role === 'admin' || t.id === rq.u.id) return err(rs, 403, 'Não podes alterar um administrador.');
-  if (['promover', 'rebaixar', 'banir', 'remover'].includes(a) && !isOwner(rq.u)) return err(rs, 403, 'Só o fundador pode fazer isto.');
-  const S = { avisar: `avisos=avisos+1,status=CASE WHEN avisos+1>=3 THEN 'castigado' ELSE status END`, castigar: `status='castigado'`, suspender: `status='suspenso'`, reativar: `status='ativo',avisos=0`, banir: `status='banido'`, promover: `role='mod'`, rebaixar: `role='aluno'` };
+  if (!t) return err(rs, 404, 'Não existe.'); if (t.id === rq.u.id || (t.role === 'admin' && !(isOwner(rq.u) && !isOwner(t)))) return err(rs, 403, 'Só o fundador altera outros administradores.');
+  if (['promover', 'rebaixar', 'banir', 'remover', 'tornaradmin', 'tirar'].includes(a) && !isOwner(rq.u)) return err(rs, 403, 'Só o fundador pode fazer isto.');
+  const S = { avisar: `avisos=avisos+1,status=CASE WHEN avisos+1>=3 THEN 'castigado' ELSE status END`, castigar: `status='castigado'`, suspender: `status='suspenso'`, reativar: `status='ativo',avisos=0`, banir: `status='banido'`, promover: `role='mod'`, rebaixar: `role='aluno'`, tornaradmin: `role='admin'`, tirar: `role='aluno'` };
   if (a === 'remover') await q('DELETE FROM users WHERE id=$1', [id]); else if (S[a]) await q(`UPDATE users SET ${S[a]} WHERE id=$1`, [id]); else return err(rs, 400, 'Ação inválida.');
   if (['suspender', 'banir', 'remover'].includes(a)) io.to('u' + id).emit('kick'); if (a === 'castigar') io.to('u' + id).emit('blocked'); io.emit('refresh'); rs.json({ ok: 1 });
 }));
