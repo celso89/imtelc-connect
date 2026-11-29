@@ -1,16 +1,20 @@
-import express from 'express'; import http from 'http'; import { Server } from 'socket.io'; import pg from 'pg'; import bcrypt from 'bcryptjs'; import jwt from 'jsonwebtoken';
-import path from 'path'; import { fileURLToPath } from 'url';
+const express = require('express'), http = require('http'), { Server } = require('socket.io'), pg = require('pg'), bcrypt = require('bcryptjs'), jwt = require('jsonwebtoken'), path = require('path');
 pg.types.setTypeParser(20, v => +v);
-const dir = path.dirname(fileURLToPath(import.meta.url)), SECRET = process.env.JWT_SECRET || process.env.SECRET || 'muda-isto', OWNER = (process.env.OWNER_NAME || 'Celso Martinho').toLowerCase();
-const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 8 }); pool.on('error', e => console.error(e.message));
+const dir = __dirname, SECRET = process.env.JWT_SECRET || 'muda-este-segredo', OWNER = (process.env.OWNER_NAME || 'Celso Martinho').toLowerCase();
+const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false }, max: 10 }); pool.on('error', e => console.error(e.message));
 const q = async (s, a = []) => (await pool.query(s, a)).rows;
 // ---- Base de dados: só ADICIONA (não mexe em users, messages, dms, friendships, likes) ----
+const ready = (async () => {
 for (const s of [
  `CREATE TABLE IF NOT EXISTS statuses(id bigserial PRIMARY KEY,user_id int,kind text,text text,image text,created_at timestamptz DEFAULT now(),expires_at timestamptz DEFAULT now()+interval '24 hours')`,
  `CREATE TABLE IF NOT EXISTS status_views(status_id bigint,user_id int,PRIMARY KEY(status_id,user_id))`,
  `CREATE TABLE IF NOT EXISTS media(id bigserial PRIMARY KEY,user_id int,mime text,data bytea,created_at timestamptz DEFAULT now(),expires_at timestamptz DEFAULT now()+interval '48 hours')`,
- `CREATE TABLE IF NOT EXISTS groups(id serial PRIMARY KEY,name text,kind text DEFAULT 'grupo',owner_id int,created_at timestamptz DEFAULT now())`,
- `CREATE TABLE IF NOT EXISTS group_members(group_id int,user_id int,PRIMARY KEY(group_id,user_id))`,
+ `CREATE TABLE IF NOT EXISTS groups(id serial PRIMARY KEY,name text,description text DEFAULT '',photo text,kind text DEFAULT 'grupo',owner_id int,created_at timestamptz DEFAULT now())`,
+ `ALTER TABLE groups ADD COLUMN IF NOT EXISTS description text DEFAULT ''`, `ALTER TABLE groups ADD COLUMN IF NOT EXISTS photo text`,
+ `CREATE TABLE IF NOT EXISTS stickers(id bigserial PRIMARY KEY,user_id int,image text,created_at timestamptz DEFAULT now())`,
+ `CREATE TABLE IF NOT EXISTS chat_timers(user_a int,user_b int,secs int,since timestamptz DEFAULT now(),PRIMARY KEY(user_a,user_b))`,
+ `CREATE TABLE IF NOT EXISTS group_members(group_id int,user_id int,role text DEFAULT 'member',joined_at timestamptz DEFAULT now(),PRIMARY KEY(group_id,user_id))`,
+ `ALTER TABLE group_members ADD COLUMN IF NOT EXISTS role text DEFAULT 'member'`, `ALTER TABLE group_members ADD COLUMN IF NOT EXISTS joined_at timestamptz DEFAULT now()`,
  `CREATE TABLE IF NOT EXISTS group_msgs(id bigserial PRIMARY KEY,group_id int,user_id int,body text,created_at timestamptz DEFAULT now())`,
  `CREATE TABLE IF NOT EXISTS events(id serial PRIMARY KEY,user_id int,title text,body text,image text,starts_at timestamptz,created_at timestamptz DEFAULT now())`,
  `CREATE TABLE IF NOT EXISTS quizzes(id serial PRIMARY KEY,title text,questions jsonb,user_id int,created_at timestamptz DEFAULT now())`,
@@ -20,10 +24,11 @@ for (const s of [
  `CREATE UNIQUE INDEX IF NOT EXISTS u_like ON likes(from_id,to_id)`, `CREATE INDEX IF NOT EXISTS i_fr ON friendships(a,b)`
 ]) { try { await q(s); } catch (e) { console.error('migração:', e.message); } }
 await q(`UPDATE users SET role='admin' WHERE lower(name)=$1 AND role<>'admin'`, [OWNER]); // Celso Martinho = fundador + admin
+})();
 const purge = () => Promise.all([q('DELETE FROM media WHERE expires_at<now()'), q('DELETE FROM statuses WHERE expires_at<now()')]).catch(console.error); purge(); setInterval(purge, 36e5); // áudios apagados após 48 h
 
 const app = express(), srv = http.createServer(app), io = new Server(srv, { maxHttpBufferSize: 1e5 });
-app.set('trust proxy', 1); app.use(express.json({ limit: '3mb' }));
+app.set('trust proxy', 1); app.use(express.json({ limit: '3mb' })); app.get('/health', (rq, rs) => rs.send('ok'));
 const err = (r, c, e) => r.status(c).json({ e }), tok = u => jwt.sign({ id: u.id }, SECRET, { expiresIn: '60d' });
 const isOwner = u => u.name.toLowerCase() === OWNER && u.role === 'admin';
 const me = u => ({ id: u.id, username: u.username, name: u.name, genero: u.genero, classe: u.classe, sala: u.sala, curso: u.curso, estados: u.estados, bio: u.bio, foto: u.foto, role: u.role, status: u.status, avisos: u.avisos, owner: isOwner(u) });
@@ -98,7 +103,7 @@ app.get('/api/audio/:id', auth, wrap(async (rq, rs) => {
   if (r) { const s = +r[1] || 0, e = r[2] ? +r[2] : b.length - 1; return rs.status(206).set('Content-Range', `bytes ${s}-${e}/${b.length}`).send(b.subarray(s, e + 1)); } rs.send(b);
 }));
 // ---- Estados (foto ou texto, 24 h) ----
-const img = tb => wrap(async (rq, rs) => { const [r] = await q(`SELECT image FROM ${tb} WHERE id=$1`, [rq.params.id]), m = r && /^data:(image\/\w+);base64,(.+)$/.exec(r.image || ''); if (!m) return rs.status(404).end(); rs.type(m[1]).set('Cache-Control', 'private, max-age=86400').send(Buffer.from(m[2], 'base64')); });
+const img = (tb, c = 'image') => wrap(async (rq, rs) => { const [r] = await q(`SELECT ${c} AS image FROM ${tb} WHERE id=$1`, [rq.params.id]), m = r && /^data:(image\/\w+);base64,(.+)$/.exec(r.image || ''); if (!m) return rs.status(404).end(); rs.type(m[1]).set('Cache-Control', 'private, max-age=86400').send(Buffer.from(m[2], 'base64')); });
 app.get('/api/statuses/:id/img', auth, img('statuses')); app.get('/api/events/:id/img', auth, img('events'));
 app.get('/api/statuses', auth, wrap(async (rq, rs) => rs.json(await q(`SELECT s.id,s.user_id,s.kind,s.text,s.created_at,(SELECT count(*)::int FROM status_views v WHERE v.status_id=s.id) views FROM statuses s WHERE s.expires_at>now() ORDER BY s.id`))));
 app.post('/api/statuses', auth, wrap(async (rq, rs) => {
@@ -111,24 +116,83 @@ app.post('/api/statuses/:id/view', auth, wrap(async (rq, rs) => {
   const r = await q('INSERT INTO status_views SELECT s.id,$2 FROM statuses s WHERE s.id=$1 AND s.user_id<>$2 ON CONFLICT DO NOTHING RETURNING status_id', [rq.params.id, rq.u.id]);
   if (r.length) { const [s] = await q('SELECT user_id FROM statuses WHERE id=$1', [rq.params.id]); io.to('u' + s.user_id).emit('refresh'); } rs.json({ ok: 1 });
 }));
-// ---- Grupos e setores ----
-const mem = async (rq, rs) => (await q('SELECT 1 FROM group_members WHERE group_id=$1 AND user_id=$2', [rq.params.id || rq.params.gid, rq.u.id])).length || (err(rs, 403, 'Não és membro.'), 0);
-app.get('/api/groups', auth, wrap(async (rq, rs) => rs.json(await q(`SELECT g.id,g.name,g.kind,g.owner_id,(SELECT count(*)::int FROM group_members x WHERE x.group_id=g.id) members,(SELECT body FROM group_msgs m WHERE m.group_id=g.id ORDER BY id DESC LIMIT 1) last FROM groups g WHERE EXISTS(SELECT 1 FROM group_members x WHERE x.group_id=g.id AND x.user_id=$1) ORDER BY g.id`, [rq.u.id]))));
+// ---- Grupos e setores (estilo WhatsApp: descrição, membros, admins) ----
+const gm = async (gid, uid) => (await q('SELECT role FROM group_members WHERE group_id=$1 AND user_id=$2', [gid, uid]))[0];
+const myGm = async (rq, rs) => { const m = await gm(+(rq.params.id || rq.params.gid), rq.u.id); if (!m) err(rs, 403, 'Não és membro deste grupo.'); return m; };
+const onlyAdm = (m, rs) => m.role === 'admin' || (err(rs, 403, 'Só os admins do grupo podem fazer isto.'), false);
+const okPhoto = p => /^data:image\/(jpeg|png|webp);base64,/.test(p || '') && p.length < 90000;
+const join = (uid, gid) => io.in('u' + uid).socketsJoin('grp' + gid);
+app.get('/api/groups', auth, wrap(async (rq, rs) => rs.json(await q(`SELECT g.id,g.name,g.kind,g.description,(g.photo IS NOT NULL AND g.photo<>'') has_photo,x.role myrole,(SELECT count(*)::int FROM group_members y WHERE y.group_id=g.id) members,(SELECT body FROM group_msgs m WHERE m.group_id=g.id ORDER BY id DESC LIMIT 1) last FROM groups g JOIN group_members x ON x.group_id=g.id AND x.user_id=$1 ORDER BY g.id`, [rq.u.id]))));
 app.post('/api/groups', auth, wrap(async (rq, rs) => {
-  const b = rq.body, n = String(b.name || '').trim().slice(0, 40), k = b.kind === 'setor' && ['admin', 'mod'].includes(rq.u.role) ? 'setor' : 'grupo'; if (!n) return err(rs, 400, 'Dá um nome.');
-  const [g] = await q('INSERT INTO groups(name,kind,owner_id) VALUES($1,$2,$3) RETURNING id', [n, k, rq.u.id]);
-  const ids = k === 'setor' ? (await q(`SELECT id FROM users WHERE status NOT IN ('suspenso','banido')`)).map(x => x.id) : [...new Set([rq.u.id, ...(Array.isArray(b.members) ? b.members.map(Number).filter(Boolean) : [])])];
-  for (const u of ids) { await q('INSERT INTO group_members VALUES($1,$2) ON CONFLICT DO NOTHING', [g.id, u]); io.in('u' + u).socketsJoin('grp' + g.id); } io.emit('refresh'); rs.json({ id: g.id });
+  const b = rq.body, n = String(b.name || '').trim().slice(0, 40), k = b.kind === 'setor' && ['admin', 'mod'].includes(rq.u.role) ? 'setor' : 'grupo'; if (!n) return err(rs, 400, 'Dá um nome ao grupo.');
+  const [g] = await q('INSERT INTO groups(name,description,photo,kind,owner_id) VALUES($1,$2,$3,$4,$5) RETURNING id', [n, String(b.description || '').trim().slice(0, 200), okPhoto(b.photo) ? b.photo : null, k, rq.u.id]);
+  const ids = k === 'setor' ? (await q(`SELECT id FROM users WHERE status NOT IN ('suspenso','banido')`)).map(x => x.id) : (Array.isArray(b.members) ? b.members.map(Number).filter(Boolean) : []);
+  for (const u of new Set([rq.u.id, ...ids])) { await q('INSERT INTO group_members(group_id,user_id,role) VALUES($1,$2,$3) ON CONFLICT DO NOTHING', [g.id, u, u === rq.u.id ? 'admin' : 'member']); join(u, g.id); }
+  io.emit('refresh'); rs.json({ id: g.id });
 }));
-app.get('/api/groups/:id/messages', auth, wrap(async (rq, rs) => { if (await mem(rq, rs)) rs.json((await q('SELECT m.id,m.group_id,m.user_id,u.name,m.body,m.created_at FROM group_msgs m JOIN users u ON u.id=m.user_id WHERE m.group_id=$1 ORDER BY m.id DESC LIMIT 150', [rq.params.id])).reverse()); }));
+app.get('/api/groups/:id', auth, wrap(async (rq, rs) => {
+  const m = await myGm(rq, rs); if (!m) return;
+  const [g] = await q(`SELECT id,name,description,kind,created_at,owner_id,(photo IS NOT NULL AND photo<>'') has_photo FROM groups WHERE id=$1`, [rq.params.id]); if (!g) return err(rs, 404, 'Grupo não encontrado.');
+  g.members = await q(`SELECT u.id,u.name,u.foto,u.classe,x.role FROM group_members x JOIN users u ON u.id=x.user_id WHERE x.group_id=$1 ORDER BY (x.role='admin') DESC,x.joined_at`, [rq.params.id]); g.myrole = m.role; rs.json(g);
+}));
+app.get('/api/groups/:id/img', auth, img('groups', 'photo'));
+app.put('/api/groups/:id', auth, wrap(async (rq, rs) => {
+  const m = await myGm(rq, rs); if (!m || !onlyAdm(m, rs)) return; const b = rq.body, ph = b.photo === '' ? '' : okPhoto(b.photo) ? b.photo : null;
+  await q(`UPDATE groups SET name=COALESCE(NULLIF($2,''),name),description=COALESCE($3,description),photo=CASE WHEN $4::text IS NULL THEN photo WHEN $4::text='' THEN NULL ELSE $4::text END WHERE id=$1`, [rq.params.id, String(b.name || '').trim().slice(0, 40), b.description == null ? null : String(b.description).trim().slice(0, 200), ph]);
+  io.emit('refresh'); rs.json({ ok: 1 });
+}));
+app.post('/api/groups/:id/members', auth, wrap(async (rq, rs) => {
+  const m = await myGm(rq, rs); if (!m || !onlyAdm(m, rs)) return;
+  for (const u of (Array.isArray(rq.body.user_ids) ? rq.body.user_ids.map(Number).filter(Boolean) : [])) { await q(`INSERT INTO group_members(group_id,user_id) SELECT $1,id FROM users WHERE id=$2 AND status NOT IN ('suspenso','banido') ON CONFLICT DO NOTHING`, [rq.params.id, u]); join(u, rq.params.id); }
+  io.emit('refresh'); rs.json({ ok: 1 });
+}));
+app.delete('/api/groups/:id/members/:uid', auth, wrap(async (rq, rs) => {
+  const gid = +rq.params.id, uid = +rq.params.uid, m = await myGm(rq, rs); if (!m) return; if (uid !== rq.u.id && !onlyAdm(m, rs)) return;
+  if (!(await q('DELETE FROM group_members WHERE group_id=$1 AND user_id=$2 RETURNING 1', [gid, uid])).length) return err(rs, 404, 'Essa pessoa não está no grupo.');
+  io.in('u' + uid).socketsLeave('grp' + gid); const left = await q('SELECT user_id,role FROM group_members WHERE group_id=$1 ORDER BY joined_at', [gid]);
+  if (!left.length) { await q('DELETE FROM groups WHERE id=$1', [gid]); await q('DELETE FROM group_msgs WHERE group_id=$1', [gid]); }
+  else if (!left.some(x => x.role === 'admin')) await q(`UPDATE group_members SET role='admin' WHERE group_id=$1 AND user_id=$2`, [gid, left[0].user_id]);
+  io.emit('refresh'); rs.json({ ok: 1 });
+}));
+app.post('/api/groups/:id/members/:uid/role', auth, wrap(async (rq, rs) => {
+  const m = await myGm(rq, rs); if (!m || !onlyAdm(m, rs)) return; const r = rq.body.role === 'admin' ? 'admin' : 'member';
+  if (r === 'member' && +rq.params.uid === rq.u.id && !(await q(`SELECT 1 FROM group_members WHERE group_id=$1 AND role='admin' AND user_id<>$2`, [rq.params.id, rq.u.id])).length) return err(rs, 400, 'Promove outro admin antes de deixares de ser admin.');
+  await q('UPDATE group_members SET role=$3 WHERE group_id=$1 AND user_id=$2', [rq.params.id, rq.params.uid, r]); io.emit('refresh'); rs.json({ ok: 1 });
+}));
+app.get('/api/groups/:id/messages', auth, wrap(async (rq, rs) => { if (await myGm(rq, rs)) rs.json((await q('SELECT m.id,m.group_id,m.user_id,u.name,m.body,m.created_at FROM group_msgs m JOIN users u ON u.id=m.user_id WHERE m.group_id=$1 ORDER BY m.id DESC LIMIT 150', [rq.params.id])).reverse()); }));
 app.post('/api/groups/:id/messages', auth, wrap(async (rq, rs) => {
-  if (!active(rq, rs) || !(await mem(rq, rs))) return; const b = String(rq.body.body || '').trim().slice(0, 300); if (!b) return err(rs, 400, 'Mensagem vazia.');
+  if (!active(rq, rs) || !(await myGm(rq, rs))) return; const b = String(rq.body.body || '').trim().slice(0, 300); if (!b) return err(rs, 400, 'Mensagem vazia.');
   const [m] = await q('INSERT INTO group_msgs(group_id,user_id,body) VALUES($1,$2,$3) RETURNING *', [rq.params.id, rq.u.id, b]); io.to('grp' + m.group_id).emit('gmsg', { ...m, name: rq.u.name }); rs.json({ ok: 1 });
 }));
 app.delete('/api/groups/:gid/messages/:id', auth, wrap(async (rq, rs) => {
-  const r = await q('DELETE FROM group_msgs WHERE id=$1 AND group_id=$2 AND (user_id=$3 OR $4) RETURNING id', [rq.params.id, rq.params.gid, rq.u.id, rq.u.role === 'admin']);
-  if (!r.length) return err(rs, 404, 'Não encontrada.'); io.to('grp' + rq.params.gid).emit('delg', r[0].id); rs.json({ ok: 1 });
+  const r = await q(`DELETE FROM group_msgs WHERE id=$1 AND group_id=$2 AND (user_id=$3 OR $4 OR EXISTS(SELECT 1 FROM group_members WHERE group_id=$2 AND user_id=$3 AND role='admin')) RETURNING id`, [rq.params.id, rq.params.gid, rq.u.id, rq.u.role === 'admin']);
+  if (!r.length) return err(rs, 403, 'Não podes apagar esta mensagem.'); io.to('grp' + rq.params.gid).emit('delg', r[0].id); rs.json({ ok: 1 });
 }));
+// ---- Stickers (criados pelos utilizadores) ----
+app.get('/api/stickers', auth, wrap(async (rq, rs) => rs.json(await q('SELECT id FROM stickers WHERE user_id=$1 ORDER BY id DESC LIMIT 60', [rq.u.id]))));
+app.post('/api/stickers', auth, wrap(async (rq, rs) => {
+  const im = String(rq.body.image || ''); if (!/^data:image\/(png|webp);base64,/.test(im) || im.length > 400000) return err(rs, 400, 'Imagem inválida ou demasiado grande.');
+  if ((await q('SELECT count(*)::int n FROM stickers WHERE user_id=$1', [rq.u.id]))[0].n >= 60) return err(rs, 400, 'Já tens 60 stickers. Apaga alguns.');
+  const [s] = await q('INSERT INTO stickers(user_id,image) VALUES($1,$2) RETURNING id', [rq.u.id, im]); rs.json({ id: s.id });
+}));
+app.delete('/api/stickers/:id', auth, wrap(async (rq, rs) => { await q('DELETE FROM stickers WHERE id=$1 AND user_id=$2', [rq.params.id, rq.u.id]); rs.json({ ok: 1 }); }));
+app.get('/api/stickers/:id/img', auth, img('stickers'));
+// ---- Mensagens temporárias (apagam-se para todos): 'g' = chat colectivo, 'G12' = grupo, 5 = conversa privada ----
+const tkey = (rq, rs) => { const p = rq.params.peer; if (p === 'g') return [0, 0]; if (/^G\d+$/.test(p)) return [-p.slice(1), 0]; const n = +p; if (!Number.isInteger(n) || n < 1) { err(rs, 400, 'Conversa inválida.'); return null; } return [Math.min(n, rq.u.id), Math.max(n, rq.u.id)]; };
+app.get('/api/timer/:peer', auth, wrap(async (rq, rs) => { const k = tkey(rq, rs); if (!k) return; const [r] = await q('SELECT secs FROM chat_timers WHERE user_a=$1 AND user_b=$2', k); rs.json({ secs: r ? r.secs : 0 }); }));
+app.put('/api/timer/:peer', auth, wrap(async (rq, rs) => {
+  if (!active(rq, rs)) return; const k = tkey(rq, rs); if (!k) return; const p = rq.params.peer;
+  if (p === 'g' && rq.u.role !== 'admin') return err(rs, 403, 'Só o admin muda o chat colectivo.');
+  if (/^G\d+$/.test(p)) { const m = await gm(+p.slice(1), rq.u.id); if (!m || m.role !== 'admin') return err(rs, 403, 'Só os admins do grupo mudam isto.'); }
+  const s = [0, 300, 3600, 86400, 604800].includes(+rq.body.secs) ? +rq.body.secs : 0;
+  if (!s) await q('DELETE FROM chat_timers WHERE user_a=$1 AND user_b=$2', k); else await q('INSERT INTO chat_timers(user_a,user_b,secs,since) VALUES($1,$2,$3,now()) ON CONFLICT(user_a,user_b) DO UPDATE SET secs=excluded.secs,since=now()', [...k, s]);
+  rs.json({ ok: 1 });
+}));
+setInterval(async () => { try {
+  (await q(`DELETE FROM messages m USING chat_timers t WHERE t.user_a=0 AND t.user_b=0 AND t.secs>0 AND m.created_at>=t.since AND m.created_at<now()-make_interval(secs=>t.secs) RETURNING m.id`)).forEach(x => io.emit('del', x.id));
+  (await q(`DELETE FROM dms d USING chat_timers t WHERE t.user_a=least(d.from_id,d.to_id) AND t.user_b=greatest(d.from_id,d.to_id) AND t.secs>0 AND d.created_at>=t.since AND d.created_at<now()-make_interval(secs=>t.secs) RETURNING d.id,d.from_id,d.to_id`)).forEach(x => io.to('u' + x.from_id).to('u' + x.to_id).emit('deldm', x.id));
+  (await q(`DELETE FROM group_msgs m USING chat_timers t WHERE t.user_a=-m.group_id AND t.user_b=0 AND t.secs>0 AND m.created_at>=t.since AND m.created_at<now()-make_interval(secs=>t.secs) RETURNING m.id,m.group_id`)).forEach(x => io.to('grp' + x.group_id).emit('delg', x.id));
+} catch (e) { console.error('limpeza', e.message); } }, 30000);
 // ---- Eventos ----
 app.get('/api/events', auth, wrap(async (rq, rs) => rs.json(await q(`SELECT id,user_id,title,body,starts_at,created_at,(image IS NOT NULL AND image<>'') has_img FROM events ORDER BY COALESCE(starts_at,created_at) DESC LIMIT 50`))));
 app.post('/api/events', auth, mod, wrap(async (rq, rs) => {
@@ -163,9 +227,9 @@ const online = () => io.emit('online', new Set([...io.sockets.sockets.values()].
 io.use(async (s, n) => { try { const { id } = jwt.verify(s.handshake.auth.token, SECRET); const [u] = await q('SELECT * FROM users WHERE id=$1', [id]); if (!u || ['suspenso', 'banido'].includes(u.status)) throw 0; s.u = u; n(); } catch { n(new Error('auth')); } });
 io.on('connection', async s => {
   s.join('u' + s.u.id); (await q('SELECT group_id g FROM group_members WHERE user_id=$1', [s.u.id])).forEach(r => s.join('grp' + r.g)); online();
-  s.on('msg', async x => { try { const [u] = await q('SELECT status FROM users WHERE id=$1', [s.u.id]); if (u.status !== 'ativo') return s.emit('blocked'); const b = String(x || '').trim().slice(0, 300); if (!b) return;
+  let last = 0; s.on('msg', async x => { try { if (Date.now() - last < 600) return; last = Date.now(); const [u] = await q('SELECT status FROM users WHERE id=$1', [s.u.id]); if (u.status !== 'ativo') return s.emit('blocked'); const b = String(x || '').trim().slice(0, 300); if (!b) return;
     const [m] = await q('INSERT INTO messages(user_id,body) VALUES($1,$2) RETURNING id,user_id,body,created_at', [s.u.id, b]); io.emit('msg', { ...m, name: s.u.name }); } catch (e) { console.error(e); } });
   s.on('disconnect', online);
 });
 app.use(express.static(path.join(dir, 'public'), { index: 'index.html' }));
-srv.listen(process.env.PORT || 3000, () => console.log('IMTELC Connect no ar'));
+ready.then(() => srv.listen(process.env.PORT || 3000, () => console.log('IMTELC Connect no ar')));
