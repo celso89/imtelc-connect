@@ -9,6 +9,8 @@ for (const s of [
  `CREATE TABLE IF NOT EXISTS statuses(id bigserial PRIMARY KEY,user_id int,kind text,text text,image text,created_at timestamptz DEFAULT now(),expires_at timestamptz DEFAULT now()+interval '24 hours')`,
  `ALTER TABLE statuses ADD COLUMN IF NOT EXISTS bg text`,
  `CREATE TABLE IF NOT EXISTS status_views(status_id bigint,user_id int,PRIMARY KEY(status_id,user_id))`,
+ // CORREÇÃO: se status_views já existia com outra estrutura (sem user_id), recria-a. Só perde o registo de "quem viu".
+ `DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='status_views' AND column_name='user_id') THEN DROP TABLE status_views; CREATE TABLE status_views(status_id bigint,user_id int,PRIMARY KEY(status_id,user_id)); END IF; END $$`,
  `CREATE TABLE IF NOT EXISTS media(id bigserial PRIMARY KEY,user_id int,mime text,data bytea,created_at timestamptz DEFAULT now(),expires_at timestamptz DEFAULT now()+interval '48 hours')`,
  `CREATE TABLE IF NOT EXISTS groups(id serial PRIMARY KEY,name text,description text DEFAULT '',photo text,kind text DEFAULT 'grupo',owner_id int,created_at timestamptz DEFAULT now())`,
  `ALTER TABLE groups ADD COLUMN IF NOT EXISTS description text DEFAULT ''`, `ALTER TABLE groups ADD COLUMN IF NOT EXISTS photo text`,
