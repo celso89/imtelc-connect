@@ -27,10 +27,10 @@ for (const s of [
  `CREATE TABLE IF NOT EXISTS push_subs(id serial PRIMARY KEY,user_id int,endpoint text UNIQUE,p256dh text,auth text,created_at timestamptz DEFAULT now())`,
  `CREATE INDEX IF NOT EXISTS i_push ON push_subs(user_id)`,
  `CREATE TABLE IF NOT EXISTS events(id serial PRIMARY KEY,user_id int,title text,body text,image text,starts_at timestamptz,created_at timestamptz DEFAULT now())`,
- `ALTER TABLE messages ADD COLUMN IF NOT EXISTS reply_to bigint`, `ALTER TABLE messages ADD COLUMN IF NOT EXISTS edited boolean DEFAULT false`, `ALTER TABLE messages ADD COLUMN IF NOT EXISTS fwd boolean DEFAULT false`,
+ `ALTER TABLE events ADD COLUMN IF NOT EXISTS kind text`, `ALTER TABLE messages ADD COLUMN IF NOT EXISTS reply_to bigint`, `ALTER TABLE messages ADD COLUMN IF NOT EXISTS edited boolean DEFAULT false`, `ALTER TABLE messages ADD COLUMN IF NOT EXISTS fwd boolean DEFAULT false`,
  `ALTER TABLE dms ADD COLUMN IF NOT EXISTS reply_to bigint`, `ALTER TABLE dms ADD COLUMN IF NOT EXISTS edited boolean DEFAULT false`, `ALTER TABLE dms ADD COLUMN IF NOT EXISTS fwd boolean DEFAULT false`,
  `ALTER TABLE group_msgs ADD COLUMN IF NOT EXISTS reply_to bigint`, `ALTER TABLE group_msgs ADD COLUMN IF NOT EXISTS edited boolean DEFAULT false`, `ALTER TABLE group_msgs ADD COLUMN IF NOT EXISTS fwd boolean DEFAULT false`,
- `DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='users_role_ok') THEN ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check; ALTER TABLE users ADD CONSTRAINT users_role_ok CHECK (role = ANY (ARRAY['aluno','mod','admin'])); END IF; END $$`,
+ `DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='users_role_ok2') THEN ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_ok; ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check; ALTER TABLE users ADD CONSTRAINT users_role_ok2 CHECK (role = ANY (ARRAY['aluno','mod','admin','direcao'])); END IF; END $$`,
  `DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='users_status_ok') THEN ALTER TABLE users DROP CONSTRAINT IF EXISTS users_status_check; ALTER TABLE users ADD CONSTRAINT users_status_ok CHECK (status = ANY (ARRAY['ativo','castigado','suspenso','banido'])); END IF; END $$`,
  `CREATE INDEX IF NOT EXISTS i_dms ON dms(from_id,to_id,id)`, `CREATE INDEX IF NOT EXISTS i_gm ON group_msgs(group_id,id)`,
  `CREATE INDEX IF NOT EXISTS i_st ON statuses(expires_at)`, `CREATE INDEX IF NOT EXISTS i_media ON media(expires_at)`,
@@ -59,6 +59,22 @@ app.post('/api/register', wrap(async (rq, rs) => {
     [un, await bcrypt.hash(String(b.password), 10), String(b.name).trim().slice(0, 60), b.genero === 'F' ? 'F' : 'M', +b.classe || 10, String(b.sala || '').slice(0, 10), b.curso, Array.isArray(b.estados) ? b.estados.slice(0, 8) : []]);
   await q(`INSERT INTO group_members SELECT id,$1 FROM groups WHERE kind='setor'`, [u.id]); io.emit('refresh'); rs.json({ token: tok(u), me: me(u) });
 }));
+// ---- Direção da escola: registo com código secreto (DIRECAO_CODE no Render) ----
+const crypto = require('crypto'), tries = new Map();
+const same = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
+const tooMany = ip => { const t = tries.get(ip); return !!t && t.n >= 5 && Date.now() - t.t < 9e5; };
+const failed = ip => { const t = tries.get(ip); if (!t || Date.now() - t.t > 9e5) tries.set(ip, { n: 1, t: Date.now() }); else t.n++; };
+app.post('/api/register-direcao', wrap(async (rq, rs) => {
+  const code = process.env.DIRECAO_CODE; if (!code) return err(rs, 503, 'O registo da direção ainda não está ativo.');
+  if (tooMany(rq.ip)) return err(rs, 429, 'Demasiadas tentativas. Tenta daqui a 15 minutos.');
+  const b = rq.body || {}; if (!same(b.code || '', code)) { failed(rq.ip); return err(rs, 403, 'Código da direção inválido.'); }
+  const un = String(b.username || '').trim().toLowerCase(), cargo = String(b.cargo || '').trim().slice(0, 40);
+  if (!/^[a-z0-9_.]{3,20}$/.test(un) || String(b.password || '').length < 6 || !String(b.name || '').trim() || !cargo) return err(rs, 400, 'Preenche o nome, o cargo, o utilizador (3 a 20 letras/números) e a palavra-passe (6+).');
+  if ((await q('SELECT 1 FROM users WHERE lower(username)=$1', [un])).length) return err(rs, 409, 'Esse utilizador já existe.');
+  const [u] = await q(`INSERT INTO users(username,pass_hash,name,genero,classe,sala,curso,estados,bio,role,status,avisos) VALUES($1,$2,$3,$4,10,'','Informática',$5,'','direcao','ativo',0) RETURNING *`,
+    [un, await bcrypt.hash(String(b.password), 10), String(b.name).trim().slice(0, 60), b.genero === 'F' ? 'F' : 'M', ['Direção IMTELC', cargo]]);
+  await q(`INSERT INTO group_members SELECT id,$1 FROM groups WHERE kind='setor'`, [u.id]); io.emit('refresh'); rs.json({ token: tok(u), me: me(u) });
+}));
 app.post('/api/login', wrap(async (rq, rs) => {
   const [u] = await q('SELECT * FROM users WHERE lower(username)=$1', [String(rq.body.username || '').trim().toLowerCase()]);
   if (!u || !(await bcrypt.compare(String(rq.body.password || ''), u.pass_hash))) return err(rs, 401, 'Utilizador ou palavra-passe errados.');
@@ -66,12 +82,12 @@ app.post('/api/login', wrap(async (rq, rs) => {
 }));
 app.get('/api/me', auth, (rq, rs) => rs.json({ me: me(rq.u) }));
 app.put('/api/me', auth, wrap(async (rq, rs) => {
-  const b = rq.body, u = rq.u;
+  const b = rq.body, u = rq.u; if (u.role === 'direcao') { b.classe = u.classe; b.curso = u.curso; b.sala = ''; b.estados = u.estados; }
   const [n] = await q('UPDATE users SET name=$2,bio=$3,classe=$4,sala=$5,curso=$6,genero=$7,estados=$8,foto=COALESCE($9,foto) WHERE id=$1 RETURNING *',
     [u.id, String(b.name || u.name).trim().slice(0, 60) || u.name, String(b.bio || '').slice(0, 200), +b.classe || u.classe, String(b.sala || '').slice(0, 10), b.curso || u.curso, b.genero === 'F' ? 'F' : 'M', Array.isArray(b.estados) ? b.estados.slice(0, 8) : u.estados, /^data:image\//.test(b.foto || '') ? b.foto : null]);
   io.emit('refresh'); rs.json({ me: me(n) });
 }));
-app.get('/api/users', auth, wrap(async (rq, rs) => rs.json(await q(`SELECT u.id,u.name,u.genero,u.classe,u.sala,u.curso,u.estados,u.bio,u.foto,u.role,u.status,(lower(u.name)=$2 AND u.role='admin') owner,
+app.get('/api/users', auth, wrap(async (rq, rs) => rs.json(await q(`SELECT u.id,u.name,u.genero,(CASE WHEN u.role='direcao' THEN 0 ELSE u.classe END) classe,u.sala,(CASE WHEN u.role='direcao' THEN 'Direção IMTELC' ELSE u.curso END) curso,u.estados,u.bio,u.foto,u.role,u.status,(lower(u.name)=$2 AND u.role='admin') owner,
  (SELECT count(*)::int FROM likes l WHERE l.to_id=u.id) likes,EXISTS(SELECT 1 FROM likes l WHERE l.to_id=u.id AND l.from_id=$1) liked,
  (SELECT text FROM statuses s WHERE s.user_id=u.id AND s.kind='txt' AND s.expires_at>now() ORDER BY id DESC LIMIT 1) estado,
  CASE WHEN EXISTS(SELECT 1 FROM friendships f WHERE f.accepted AND ((f.a=$1 AND f.b=u.id) OR (f.b=$1 AND f.a=u.id))) THEN 'amigos'
@@ -233,12 +249,32 @@ setInterval(async () => { try {
   (await q(`DELETE FROM group_msgs m USING chat_timers t WHERE t.user_a=-m.group_id AND t.user_b=0 AND t.secs>0 AND m.created_at>=t.since AND m.created_at<now()-make_interval(secs=>t.secs) RETURNING m.id,m.group_id`)).forEach(x => io.to('grp' + x.group_id).emit('delg', x.id));
 } catch (e) { console.error('limpeza', e.message); } }, 30000);
 // ---- Eventos ----
-app.get('/api/events', auth, wrap(async (rq, rs) => rs.json(await q(`SELECT id,user_id,title,body,starts_at,created_at,(image IS NOT NULL AND image<>'') has_img FROM events ORDER BY COALESCE(starts_at,created_at) DESC LIMIT 50`))));
+app.get('/api/events', auth, wrap(async (rq, rs) => rs.json(await q(`SELECT id,user_id,(CASE kind WHEN 'comunicado' THEN '📢 Comunicado: '||title WHEN 'atividade' THEN '🎯 Atividade: '||title ELSE title END) AS title,body,starts_at,created_at,(image IS NOT NULL AND image<>'') has_img FROM events ORDER BY COALESCE(starts_at,created_at) DESC LIMIT 50`))));
 app.post('/api/events', auth, mod, wrap(async (rq, rs) => {
   const b = rq.body; if (!String(b.title || '').trim()) return err(rs, 400, 'Falta o título.'); if (b.image && !/^data:image\/(jpeg|png|webp);base64,/.test(b.image)) return err(rs, 400, 'Imagem inválida.');
   await q('INSERT INTO events(user_id,title,body,image,starts_at) VALUES($1,$2,$3,$4,$5)', [rq.u.id, String(b.title).slice(0, 80), String(b.body || '').slice(0, 500), b.image || null, b.starts_at || null]); io.emit('refresh'); rs.json({ ok: 1 });
 }));
 app.delete('/api/events/:id', auth, mod, wrap(async (rq, rs) => { await q('DELETE FROM events WHERE id=$1', [rq.params.id]); io.emit('refresh'); rs.json({ ok: 1 }); }));
+// ---- Direção: ver alunos/classes e publicar comunicados e atividades (NÃO pode apagar nem desativar contas) ----
+const staff = (rq, rs, n) => ['admin', 'direcao'].includes(rq.u.role) ? n() : err(rs, 403, 'Só a direção.');
+app.get('/api/staff/overview', auth, staff, wrap(async (rq, rs) => rs.json({
+  students: await q(`SELECT id,username,name,genero,classe,sala,curso,estados,bio,status,avisos FROM users WHERE role IN ('aluno','mod') ORDER BY classe,sala,name`),
+  direcao: await q(`SELECT id,name,estados FROM users WHERE role='direcao' ORDER BY name`),
+  posts: await q(`SELECT e.id,e.user_id,e.kind,e.title,e.body,e.starts_at,e.created_at,(e.image IS NOT NULL AND e.image<>'') has_img,u.name author FROM events e LEFT JOIN users u ON u.id=e.user_id WHERE e.kind IN ('comunicado','atividade') ORDER BY e.id DESC LIMIT 100`)
+})));
+app.post('/api/staff/posts', auth, staff, wrap(async (rq, rs) => {
+  const b = rq.body || {}, k = b.kind === 'atividade' ? 'atividade' : 'comunicado', t = String(b.title || '').trim().slice(0, 80);
+  if (!t) return err(rs, 400, 'Falta o título.');
+  if (b.image && (!/^data:image\/(jpeg|png|webp);base64,/.test(b.image) || b.image.length > 600000)) return err(rs, 400, 'Imagem inválida ou demasiado grande.');
+  const [e] = await q('INSERT INTO events(user_id,title,body,image,starts_at,kind) VALUES($1,$2,$3,$4,$5,$6) RETURNING id', [rq.u.id, t, String(b.body || '').trim().slice(0, 1000), b.image || null, b.starts_at || null, k]);
+  io.emit('refresh');
+  q('SELECT DISTINCT user_id FROM push_subs WHERE user_id<>$1', [rq.u.id]).then(r => push(r.map(x => x.user_id), { title: k === 'atividade' ? '🎯 Nova atividade' : '📢 Comunicado da direção', body: t, tag: 'staff' + e.id })).catch(console.error);
+  rs.json({ ok: 1, id: e.id });
+}));
+app.delete('/api/staff/posts/:id', auth, staff, wrap(async (rq, rs) => {
+  const r = await q(`DELETE FROM events WHERE id=$1 AND kind IN ('comunicado','atividade') AND ($2 OR user_id=$3) RETURNING id`, [rq.params.id, rq.u.role === 'admin', rq.u.id]);
+  if (!r.length) return err(rs, 404, 'Não encontrada ou não és o autor.'); io.emit('refresh'); rs.json({ ok: 1 });
+}));
 // ---- Administração (o fundador promove, bane e remove) ----
 app.get('/api/admin/users', auth, adm, wrap(async (rq, rs) => rs.json(await q('SELECT id,username,name,classe,role,status,avisos FROM users ORDER BY id'))));
 app.post('/api/admin/:id/:a', auth, adm, wrap(async (rq, rs) => {
@@ -260,7 +296,7 @@ io.on('connection', async s => {
 });
 // Junta o push ao service worker e à página existentes, sem mexer nos teus ficheiros em public/
 const fs = require('fs');
-const inject = h => { if (!h.includes('/theme.js')) h = h.replace('</head>', '<script src="/theme.js"></script></head>'); if (!h.includes('/live.js')) h = h.replace('</body>', '<script src="/live.js"></script><script src="/push.js"></script></body>'); return h; };
+const inject = h => { if (!h.includes('/theme.js')) h = h.replace('</head>', '<script src="/theme.js"></script></head>'); if (!h.includes('/live.js')) h = h.replace('</body>', '<script src="/live.js"></script><script src="/push.js"></script><script src="/staff.js"></script></body>'); return h; };
 app.get('/sw.js', (rq, rs) => fs.readFile(path.join(dir, 'public', 'sw.js'), 'utf8', (e, c) => rs.type('application/javascript').set('Cache-Control', 'no-cache').send("importScripts('/push-sw.js');\n" + (e ? '' : c))));
 app.get(['/', '/index.html'], (rq, rs, n) => fs.readFile(path.join(dir, 'public', 'index.html'), 'utf8', (e, h) => e ? n() : rs.type('html').send(inject(h))));
 app.use(express.static(path.join(dir, 'public'), { index: 'index.html' }));
