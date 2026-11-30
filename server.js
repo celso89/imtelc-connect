@@ -3,6 +3,11 @@ pg.types.setTypeParser(20, v => +v);
 const dir = __dirname, SECRET = process.env.JWT_SECRET || 'muda-este-segredo', OWNER = (process.env.OWNER_NAME || 'Celso Martinho').toLowerCase();
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false }, max: 10 }); pool.on('error', e => console.error(e.message));
 const q = async (s, a = []) => (await pool.query(s, a)).rows;
+// ---- Notificações push (chegam mesmo com o site fechado) ----
+let wp = null; try { wp = require('web-push'); wp.setVapidDetails(process.env.VAPID_SUBJECT || 'mailto:celsomartinho.008@gmail.com', process.env.VAPID_PUBLIC, process.env.VAPID_PRIVATE); } catch (e) { console.error('push desligado:', e.message); wp = null; }
+const preview = b => /^🎤audio:/.test(b) ? '🎤 Mensagem de voz' : /^::stk:/.test(b) ? '🖼️ Sticker' : String(b).slice(0, 100);
+const push = async (ids, p) => { if (!wp || !ids.length) return; try { const subs = await q('SELECT id,endpoint,p256dh,auth FROM push_subs WHERE user_id=ANY($1::int[])', [ids]), data = JSON.stringify(p);
+  await Promise.all(subs.map(x => wp.sendNotification({ endpoint: x.endpoint, keys: { p256dh: x.p256dh, auth: x.auth } }, data, { TTL: 86400 }).catch(e => { if ([404, 410].includes(e.statusCode)) return q('DELETE FROM push_subs WHERE id=$1', [x.id]); console.error('push:', e.statusCode || e.message); }))); } catch (e) { console.error('push:', e.message); } };
 // ---- Base de dados: só ADICIONA (não mexe em users, messages, dms, friendships, likes) ----
 const ready = (async () => {
 for (const s of [
@@ -19,6 +24,8 @@ for (const s of [
  `CREATE TABLE IF NOT EXISTS group_members(group_id int,user_id int,role text DEFAULT 'member',joined_at timestamptz DEFAULT now(),PRIMARY KEY(group_id,user_id))`,
  `ALTER TABLE group_members ADD COLUMN IF NOT EXISTS role text DEFAULT 'member'`, `ALTER TABLE group_members ADD COLUMN IF NOT EXISTS joined_at timestamptz DEFAULT now()`,
  `CREATE TABLE IF NOT EXISTS group_msgs(id bigserial PRIMARY KEY,group_id int,user_id int,body text,created_at timestamptz DEFAULT now())`,
+ `CREATE TABLE IF NOT EXISTS push_subs(id serial PRIMARY KEY,user_id int,endpoint text UNIQUE,p256dh text,auth text,created_at timestamptz DEFAULT now())`,
+ `CREATE INDEX IF NOT EXISTS i_push ON push_subs(user_id)`,
  `CREATE TABLE IF NOT EXISTS events(id serial PRIMARY KEY,user_id int,title text,body text,image text,starts_at timestamptz,created_at timestamptz DEFAULT now())`,
  `ALTER TABLE messages ADD COLUMN IF NOT EXISTS reply_to bigint`, `ALTER TABLE messages ADD COLUMN IF NOT EXISTS edited boolean DEFAULT false`, `ALTER TABLE messages ADD COLUMN IF NOT EXISTS fwd boolean DEFAULT false`,
  `ALTER TABLE dms ADD COLUMN IF NOT EXISTS reply_to bigint`, `ALTER TABLE dms ADD COLUMN IF NOT EXISTS edited boolean DEFAULT false`, `ALTER TABLE dms ADD COLUMN IF NOT EXISTS fwd boolean DEFAULT false`,
@@ -74,7 +81,8 @@ app.get('/api/users', auth, wrap(async (rq, rs) => rs.json(await q(`SELECT u.id,
 app.post('/api/friend/:id', auth, wrap(async (rq, rs) => {
   const a = rq.u.id, b = +rq.params.id; if (a === b) return err(rs, 400, 'Inválido.');
   const r = await q('UPDATE friendships SET accepted=true WHERE a=$2 AND b=$1 AND NOT accepted RETURNING 1', [a, b]);
-  if (!r.length && !(await q('SELECT 1 FROM friendships WHERE (a=$1 AND b=$2) OR (a=$2 AND b=$1)', [a, b])).length) await q('INSERT INTO friendships(a,b,accepted) VALUES($1,$2,false)', [a, b]);
+  if (!r.length && !(await q('SELECT 1 FROM friendships WHERE (a=$1 AND b=$2) OR (a=$2 AND b=$1)', [a, b])).length) await q('INSERT INTO friendships(a,b,accepted) VALUES($1,$2,false)', [a, b]), push([b], { title: 'Novo pedido de amizade', body: rq.u.name + ' quer ser teu amigo', tag: 'fr' + a });
+  if (r.length) push([b], { title: 'Amizade aceite', body: rq.u.name + ' aceitou o teu pedido', tag: 'fr' + a });
   io.emit('refresh'); rs.json({ ok: 1 });
 }));
 app.post('/api/friend/:id/reject', auth, wrap(async (rq, rs) => { await q('DELETE FROM friendships WHERE a=$2 AND b=$1 AND NOT accepted', [rq.u.id, +rq.params.id]); io.emit('refresh'); rs.json({ ok: 1 }); }));
@@ -82,13 +90,20 @@ app.post('/api/like/:id', auth, wrap(async (rq, rs) => {
   const a = rq.u.id, b = +rq.params.id; if (a !== b && !(await q('DELETE FROM likes WHERE from_id=$1 AND to_id=$2 RETURNING 1', [a, b])).length) await q('INSERT INTO likes(from_id,to_id) VALUES($1,$2)', [a, b]);
   io.emit('refresh'); rs.json({ ok: 1 });
 }));
+// ---- Push: chave pública, subscrever e cancelar ----
+app.get('/api/push/key', (rq, rs) => rs.json({ key: wp ? process.env.VAPID_PUBLIC : null }));
+app.post('/api/push/subscribe', auth, wrap(async (rq, rs) => {
+  const x = rq.body || {}, k = x.keys || {}; if (!/^https:\/\//.test(x.endpoint || '') || !k.p256dh || !k.auth) return err(rs, 400, 'Subscrição inválida.');
+  await q('INSERT INTO push_subs(user_id,endpoint,p256dh,auth) VALUES($1,$2,$3,$4) ON CONFLICT(endpoint) DO UPDATE SET user_id=excluded.user_id,p256dh=excluded.p256dh,auth=excluded.auth', [rq.u.id, x.endpoint, k.p256dh, k.auth]); rs.json({ ok: 1 });
+}));
+app.post('/api/push/unsubscribe', auth, wrap(async (rq, rs) => { await q('DELETE FROM push_subs WHERE endpoint=$1 AND user_id=$2', [String((rq.body || {}).endpoint || ''), rq.u.id]); rs.json({ ok: 1 }); }));
 // ---- Mensagens ----
 const rid = v => Number.isInteger(+v) && +v > 0 ? +v : null, special = b => /^(🎤audio:|::stk:)/.test(b), canEdit = (rq, rs) => { if (!active(rq, rs)) return null; const b = String(rq.body.body || '').trim().slice(0, 300); if (!b || special(b)) { err(rs, 400, 'Texto inválido.'); return null; } return b; };
 app.get('/api/messages', auth, wrap(async (rq, rs) => rs.json((await q('SELECT m.id,m.user_id,u.name,m.body,m.created_at,m.reply_to,m.edited,m.fwd FROM messages m JOIN users u ON u.id=m.user_id ORDER BY m.id DESC LIMIT 150')).reverse())));
 app.get('/api/dms', auth, wrap(async (rq, rs) => rs.json((await q('SELECT id,from_id,to_id,body,created_at,reply_to,edited,fwd FROM dms WHERE from_id=$1 OR to_id=$1 ORDER BY id DESC LIMIT 500', [rq.u.id])).reverse())));
 app.post('/api/dm/:id', auth, wrap(async (rq, rs) => {
   if (!active(rq, rs)) return; const b = String(rq.body.body || '').trim().slice(0, 300), to = +rq.params.id; if (!b) return err(rs, 400, 'Mensagem vazia.');
-  const [d] = await q('INSERT INTO dms(from_id,to_id,body,reply_to,fwd) VALUES($1,$2,$3,$4,$5) RETURNING *', [rq.u.id, to, b, rid(rq.body.reply_to), !!rq.body.fwd]); io.to('u' + to).to('u' + rq.u.id).emit('dm', d); rs.json(d);
+  const [d] = await q('INSERT INTO dms(from_id,to_id,body,reply_to,fwd) VALUES($1,$2,$3,$4,$5) RETURNING *', [rq.u.id, to, b, rid(rq.body.reply_to), !!rq.body.fwd]); io.to('u' + to).to('u' + rq.u.id).emit('dm', d); push([to], { title: rq.u.name, body: preview(b), tag: 'dm' + rq.u.id }); rs.json(d);
 }));
 app.delete('/api/dm/:id', auth, wrap(async (rq, rs) => {
   const r = await q('DELETE FROM dms WHERE id=$1 AND from_id=$2 RETURNING *', [rq.params.id, rq.u.id]); if (!r.length) return err(rs, 404, 'Não encontrada.');
@@ -178,7 +193,7 @@ app.post('/api/groups/:id/members/:uid/role', auth, wrap(async (rq, rs) => {
 app.get('/api/groups/:id/messages', auth, wrap(async (rq, rs) => { if (await myGm(rq, rs)) rs.json((await q('SELECT m.id,m.group_id,m.user_id,u.name,m.body,m.created_at,m.reply_to,m.edited,m.fwd FROM group_msgs m JOIN users u ON u.id=m.user_id WHERE m.group_id=$1 ORDER BY m.id DESC LIMIT 150', [rq.params.id])).reverse()); }));
 app.post('/api/groups/:id/messages', auth, wrap(async (rq, rs) => {
   if (!active(rq, rs) || !(await myGm(rq, rs))) return; const b = String(rq.body.body || '').trim().slice(0, 300); if (!b) return err(rs, 400, 'Mensagem vazia.');
-  const [m] = await q('INSERT INTO group_msgs(group_id,user_id,body,reply_to,fwd) VALUES($1,$2,$3,$4,$5) RETURNING *', [rq.params.id, rq.u.id, b, rid(rq.body.reply_to), !!rq.body.fwd]); io.to('grp' + m.group_id).emit('gmsg', { ...m, name: rq.u.name }); rs.json({ ok: 1 });
+  const [m] = await q('INSERT INTO group_msgs(group_id,user_id,body,reply_to,fwd) VALUES($1,$2,$3,$4,$5) RETURNING *', [rq.params.id, rq.u.id, b, rid(rq.body.reply_to), !!rq.body.fwd]); io.to('grp' + m.group_id).emit('gmsg', { ...m, name: rq.u.name }); q('SELECT user_id FROM group_members WHERE group_id=$1 AND user_id<>$2', [m.group_id, rq.u.id]).then(r => push(r.map(x => x.user_id), { title: rq.u.name + ' (grupo)', body: preview(b), tag: 'g' + m.group_id })).catch(console.error); rs.json({ ok: 1 });
 }));
 app.put('/api/groups/:gid/messages/:id', auth, wrap(async (rq, rs) => {
   const b = canEdit(rq, rs); if (b === null) return; const r = await q(`UPDATE group_msgs SET body=$4,edited=true WHERE id=$1 AND group_id=$2 AND user_id=$3 AND body !~ '^(🎤audio:|::stk:)' RETURNING id,group_id,body,edited`, [rq.params.id, rq.params.gid, rq.u.id, b]);
@@ -240,8 +255,12 @@ io.use(async (s, n) => { try { const { id } = jwt.verify(s.handshake.auth.token,
 io.on('connection', async s => {
   s.join('u' + s.u.id); (await q('SELECT group_id g FROM group_members WHERE user_id=$1', [s.u.id])).forEach(r => s.join('grp' + r.g)); online();
   let last = 0; s.on('msg', async x => { try { if (Date.now() - last < 600) return; last = Date.now(); const [u] = await q('SELECT status FROM users WHERE id=$1', [s.u.id]); if (u.status !== 'ativo') return s.emit('blocked'); const o = x && typeof x === 'object' ? x : { body: x }, b = String(o.body || '').trim().slice(0, 300); if (!b) return;
-    const [m] = await q('INSERT INTO messages(user_id,body,reply_to,fwd) VALUES($1,$2,$3,$4) RETURNING id,user_id,body,created_at,reply_to,edited,fwd', [s.u.id, b, rid(o.reply_to), !!o.fwd]); io.emit('msg', { ...m, name: s.u.name }); } catch (e) { console.error(e); } });
+    const [m] = await q('INSERT INTO messages(user_id,body,reply_to,fwd) VALUES($1,$2,$3,$4) RETURNING id,user_id,body,created_at,reply_to,edited,fwd', [s.u.id, b, rid(o.reply_to), !!o.fwd]); io.emit('msg', { ...m, name: s.u.name }); q('SELECT DISTINCT user_id FROM push_subs WHERE user_id<>$1', [s.u.id]).then(r => push(r.map(x => x.user_id), { title: 'Chat geral · ' + s.u.name, body: preview(b), tag: 'chat' })).catch(console.error); } catch (e) { console.error(e); } });
   s.on('disconnect', online);
 });
+// Junta o push ao service worker e à página existentes, sem mexer nos teus ficheiros em public/
+const fs = require('fs');
+app.get('/sw.js', (rq, rs) => fs.readFile(path.join(dir, 'public', 'sw.js'), 'utf8', (e, c) => rs.type('application/javascript').set('Cache-Control', 'no-cache').send("importScripts('/push-sw.js');\n" + (e ? '' : c))));
+app.get(['/', '/index.html'], (rq, rs, n) => fs.readFile(path.join(dir, 'public', 'index.html'), 'utf8', (e, h) => e ? n() : rs.type('html').send(h.includes('/push.js') ? h : h.replace('</body>', '<script src="/push.js"></script></body>'))));
 app.use(express.static(path.join(dir, 'public'), { index: 'index.html' }));
 ready.then(() => srv.listen(process.env.PORT || 3000, () => console.log('IMTELC Connect no ar')));
