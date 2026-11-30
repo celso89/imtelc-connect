@@ -16,17 +16,27 @@
   document.head.appendChild(st);
 
   // ---------- registo da direção (no ecrã de entrada) ----------
-  window.IS_dirForm = function () {
-    mbox.innerHTML = `<h3>Conta da direção</h3><p style="color:var(--m);font-size:14px;margin:4px 0 10px">Só para membros da direção do IMTELC. Precisas do código da direção.</p>
-<div style="text-align:left"><label>Nome completo</label><input id="dn" maxlength="60"><label>Cargo</label><input id="dc" list="dcl" maxlength="40" placeholder="Ex.: Subdiretor Pedagógico"><datalist id="dcl">${CARGOS.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
-<label>Género</label><select id="dg"><option value="M">Masculino</option><option value="F">Feminino</option></select><label>Utilizador</label><input id="du" autocapitalize="none" maxlength="20"><label>Palavra-passe</label><input id="dp" type="password"><label>Código da direção</label><input id="dk" type="password" autocomplete="off"></div>
-<p id="de" class="warn"></p><button class="b" onclick="IS_dirSend()">Criar conta da direção</button>`;
+  let DM = 'in';
+  window.IS_dirForm = function (m) {
+    DM = m || 'in'; const reg = DM === 'up', k = `onkeydown="if(event.key==='Enter')IS_dirSend()"`;
+    mbox.innerHTML = `<h3>Direção IMTELC</h3>
+<div class="row" style="justify-content:center;margin:8px 0 12px"><button class="b sm ${reg ? 's' : ''}" onclick="IS_dirForm('in')">Entrar</button><button class="b sm ${reg ? '' : 's'}" onclick="IS_dirForm('up')">Criar conta</button></div>
+<div style="text-align:left">${reg ? `<label>Nome completo</label><input id="dn" maxlength="60" autocomplete="name"><label>Cargo</label><input id="dc" list="dcl" maxlength="40" placeholder="Ex.: Subdiretor Pedagógico"><datalist id="dcl">${CARGOS.map(c => `<option value="${esc(c)}">`).join('')}</datalist><label>Género</label><select id="dg"><option value="M">Masculino</option><option value="F">Feminino</option></select>` : ''}
+<label>Utilizador</label><input id="du" autocapitalize="none" maxlength="20" autocomplete="username" ${k}><label>Palavra-passe</label><input id="dp" type="password" autocomplete="${reg ? 'new-password' : 'current-password'}" ${k}>
+${reg ? `<label>Código da direção</label><input id="dk" type="password" autocomplete="off" ${k}>` : ''}</div>
+<p id="de" class="warn"></p><button class="b" style="width:100%" onclick="IS_dirSend()">${reg ? 'Criar conta da direção' : 'Entrar'}</button>
+<p class="em" style="margin:10px 0 0">${reg ? 'O código só é dado a membros da direção do IMTELC.' : 'Ainda não tens conta? Toca em Criar conta.'}</p>`;
     modal.classList.add('on');
   };
   window.IS_dirSend = async function () {
-    const e = $$('de');
+    const e = $$('de'); e.textContent = '';
     try {
-      const r = await api('POST', '/register-direcao', { name: $$('dn').value.trim(), cargo: $$('dc').value.trim(), genero: $$('dg').value, username: $$('du').value.trim(), password: $$('dp').value, code: $$('dk').value });
+      let r;
+      if (DM === 'up') r = await api('POST', '/register-direcao', { name: $$('dn').value.trim(), cargo: $$('dc').value.trim(), genero: $$('dg').value, username: $$('du').value.trim(), password: $$('dp').value, code: $$('dk').value });
+      else {
+        r = await api('POST', '/login', { username: $$('du').value.trim(), password: $$('dp').value });
+        if (!r.me || !['direcao', 'admin'].includes(r.me.role)) { e.textContent = 'Esta conta não é da direção. Usa o ecrã de entrada normal.'; return; }
+      }
       T = r.token; try { localStorage.setItem('tk', T); } catch (x) {} ERR = ''; V = 'chat'; modal.classList.remove('on'); await start();
     } catch (x) { e.textContent = x.message; }
   };
