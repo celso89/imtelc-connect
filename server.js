@@ -7,6 +7,7 @@ const q = async (s, a = []) => (await pool.query(s, a)).rows;
 const ready = (async () => {
 for (const s of [
  `CREATE TABLE IF NOT EXISTS statuses(id bigserial PRIMARY KEY,user_id int,kind text,text text,image text,created_at timestamptz DEFAULT now(),expires_at timestamptz DEFAULT now()+interval '24 hours')`,
+ `ALTER TABLE statuses ADD COLUMN IF NOT EXISTS bg text`,
  `CREATE TABLE IF NOT EXISTS status_views(status_id bigint,user_id int,PRIMARY KEY(status_id,user_id))`,
  `CREATE TABLE IF NOT EXISTS media(id bigserial PRIMARY KEY,user_id int,mime text,data bytea,created_at timestamptz DEFAULT now(),expires_at timestamptz DEFAULT now()+interval '48 hours')`,
  `CREATE TABLE IF NOT EXISTS groups(id serial PRIMARY KEY,name text,description text DEFAULT '',photo text,kind text DEFAULT 'grupo',owner_id int,created_at timestamptz DEFAULT now())`,
@@ -17,8 +18,9 @@ for (const s of [
  `ALTER TABLE group_members ADD COLUMN IF NOT EXISTS role text DEFAULT 'member'`, `ALTER TABLE group_members ADD COLUMN IF NOT EXISTS joined_at timestamptz DEFAULT now()`,
  `CREATE TABLE IF NOT EXISTS group_msgs(id bigserial PRIMARY KEY,group_id int,user_id int,body text,created_at timestamptz DEFAULT now())`,
  `CREATE TABLE IF NOT EXISTS events(id serial PRIMARY KEY,user_id int,title text,body text,image text,starts_at timestamptz,created_at timestamptz DEFAULT now())`,
- `CREATE TABLE IF NOT EXISTS quizzes(id serial PRIMARY KEY,title text,questions jsonb,user_id int,created_at timestamptz DEFAULT now())`,
- `CREATE TABLE IF NOT EXISTS quiz_scores(quiz_id int,user_id int,score int,total int,PRIMARY KEY(quiz_id,user_id))`,
+ `ALTER TABLE messages ADD COLUMN IF NOT EXISTS reply_to bigint`, `ALTER TABLE messages ADD COLUMN IF NOT EXISTS edited boolean DEFAULT false`, `ALTER TABLE messages ADD COLUMN IF NOT EXISTS fwd boolean DEFAULT false`,
+ `ALTER TABLE dms ADD COLUMN IF NOT EXISTS reply_to bigint`, `ALTER TABLE dms ADD COLUMN IF NOT EXISTS edited boolean DEFAULT false`, `ALTER TABLE dms ADD COLUMN IF NOT EXISTS fwd boolean DEFAULT false`,
+ `ALTER TABLE group_msgs ADD COLUMN IF NOT EXISTS reply_to bigint`, `ALTER TABLE group_msgs ADD COLUMN IF NOT EXISTS edited boolean DEFAULT false`, `ALTER TABLE group_msgs ADD COLUMN IF NOT EXISTS fwd boolean DEFAULT false`,
  `DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='users_role_ok') THEN ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check; ALTER TABLE users ADD CONSTRAINT users_role_ok CHECK (role = ANY (ARRAY['aluno','mod','admin'])); END IF; END $$`,
  `DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='users_status_ok') THEN ALTER TABLE users DROP CONSTRAINT IF EXISTS users_status_check; ALTER TABLE users ADD CONSTRAINT users_status_ok CHECK (status = ANY (ARRAY['ativo','castigado','suspenso','banido'])); END IF; END $$`,
  `CREATE INDEX IF NOT EXISTS i_dms ON dms(from_id,to_id,id)`, `CREATE INDEX IF NOT EXISTS i_gm ON group_msgs(group_id,id)`,
@@ -79,15 +81,24 @@ app.post('/api/like/:id', auth, wrap(async (rq, rs) => {
   io.emit('refresh'); rs.json({ ok: 1 });
 }));
 // ---- Mensagens ----
-app.get('/api/messages', auth, wrap(async (rq, rs) => rs.json((await q('SELECT m.id,m.user_id,u.name,m.body,m.created_at FROM messages m JOIN users u ON u.id=m.user_id ORDER BY m.id DESC LIMIT 150')).reverse())));
-app.get('/api/dms', auth, wrap(async (rq, rs) => rs.json((await q('SELECT id,from_id,to_id,body,created_at FROM dms WHERE from_id=$1 OR to_id=$1 ORDER BY id DESC LIMIT 500', [rq.u.id])).reverse())));
+const rid = v => Number.isInteger(+v) && +v > 0 ? +v : null, special = b => /^(🎤audio:|::stk:)/.test(b), canEdit = (rq, rs) => { if (!active(rq, rs)) return null; const b = String(rq.body.body || '').trim().slice(0, 300); if (!b || special(b)) { err(rs, 400, 'Texto inválido.'); return null; } return b; };
+app.get('/api/messages', auth, wrap(async (rq, rs) => rs.json((await q('SELECT m.id,m.user_id,u.name,m.body,m.created_at,m.reply_to,m.edited,m.fwd FROM messages m JOIN users u ON u.id=m.user_id ORDER BY m.id DESC LIMIT 150')).reverse())));
+app.get('/api/dms', auth, wrap(async (rq, rs) => rs.json((await q('SELECT id,from_id,to_id,body,created_at,reply_to,edited,fwd FROM dms WHERE from_id=$1 OR to_id=$1 ORDER BY id DESC LIMIT 500', [rq.u.id])).reverse())));
 app.post('/api/dm/:id', auth, wrap(async (rq, rs) => {
   if (!active(rq, rs)) return; const b = String(rq.body.body || '').trim().slice(0, 300), to = +rq.params.id; if (!b) return err(rs, 400, 'Mensagem vazia.');
-  const [d] = await q('INSERT INTO dms(from_id,to_id,body) VALUES($1,$2,$3) RETURNING *', [rq.u.id, to, b]); io.to('u' + to).to('u' + rq.u.id).emit('dm', d); rs.json(d);
+  const [d] = await q('INSERT INTO dms(from_id,to_id,body,reply_to,fwd) VALUES($1,$2,$3,$4,$5) RETURNING *', [rq.u.id, to, b, rid(rq.body.reply_to), !!rq.body.fwd]); io.to('u' + to).to('u' + rq.u.id).emit('dm', d); rs.json(d);
 }));
 app.delete('/api/dm/:id', auth, wrap(async (rq, rs) => {
   const r = await q('DELETE FROM dms WHERE id=$1 AND from_id=$2 RETURNING *', [rq.params.id, rq.u.id]); if (!r.length) return err(rs, 404, 'Não encontrada.');
   io.to('u' + r[0].from_id).to('u' + r[0].to_id).emit('deldm', r[0].id); rs.json({ ok: 1 });
+}));
+app.put('/api/dm/:id', auth, wrap(async (rq, rs) => {
+  const b = canEdit(rq, rs); if (b === null) return; const r = await q(`UPDATE dms SET body=$3,edited=true WHERE id=$1 AND from_id=$2 AND body !~ '^(🎤audio:|::stk:)' RETURNING *`, [rq.params.id, rq.u.id, b]);
+  if (!r.length) return err(rs, 404, 'Não podes editar esta mensagem.'); io.to('u' + r[0].from_id).to('u' + r[0].to_id).emit('editdm', r[0]); rs.json({ ok: 1 });
+}));
+app.put('/api/message/:id', auth, wrap(async (rq, rs) => {
+  const b = canEdit(rq, rs); if (b === null) return; const r = await q(`UPDATE messages SET body=$3,edited=true WHERE id=$1 AND user_id=$2 AND body !~ '^(🎤audio:|::stk:)' RETURNING id,body,edited`, [rq.params.id, rq.u.id, b]);
+  if (!r.length) return err(rs, 404, 'Não podes editar esta mensagem.'); io.emit('editmsg', r[0]); rs.json({ ok: 1 });
 }));
 const delMsg = admin => wrap(async (rq, rs) => {
   const r = await q(`DELETE FROM messages WHERE id=$1 AND ($2 OR user_id=$3) RETURNING id`, [rq.params.id, rq.u.role === 'admin' && admin, rq.u.id]);
@@ -107,11 +118,12 @@ app.get('/api/audio/:id', auth, wrap(async (rq, rs) => {
 // ---- Estados (foto ou texto, 24 h) ----
 const img = (tb, c = 'image') => wrap(async (rq, rs) => { const [r] = await q(`SELECT ${c} AS image FROM ${tb} WHERE id=$1`, [rq.params.id]), m = r && /^data:(image\/\w+);base64,(.+)$/.exec(r.image || ''); if (!m) return rs.status(404).end(); rs.type(m[1]).set('Cache-Control', 'private, max-age=86400').send(Buffer.from(m[2], 'base64')); });
 app.get('/api/statuses/:id/img', auth, img('statuses')); app.get('/api/events/:id/img', auth, img('events'));
-app.get('/api/statuses', auth, wrap(async (rq, rs) => rs.json(await q(`SELECT s.id,s.user_id,s.kind,s.text,s.created_at,(SELECT count(*)::int FROM status_views v WHERE v.status_id=s.id) views FROM statuses s WHERE s.expires_at>now() ORDER BY s.id`))));
+app.get('/api/statuses', auth, wrap(async (rq, rs) => rs.json(await q(`SELECT s.id,s.user_id,s.kind,s.text,s.bg,s.created_at,(SELECT count(*)::int FROM status_views v WHERE v.status_id=s.id) views,EXISTS(SELECT 1 FROM status_views v WHERE v.status_id=s.id AND v.user_id=$1) seen FROM statuses s WHERE s.expires_at>now() ORDER BY s.id`, [rq.u.id]))));
+app.get('/api/statuses/:id/views', auth, wrap(async (rq, rs) => rs.json(await q(`SELECT u.id,u.name,u.foto FROM status_views v JOIN users u ON u.id=v.user_id JOIN statuses s ON s.id=v.status_id WHERE v.status_id=$1 AND s.user_id=$2 ORDER BY u.name`, [rq.params.id, rq.u.id]))));
 app.post('/api/statuses', auth, wrap(async (rq, rs) => {
   const b = rq.body, k = b.kind === 'foto' ? 'foto' : 'txt', t = String(b.text || '').trim().slice(0, 120);
   if (k === 'foto' && !/^data:image\/(jpeg|png|webp);base64,/.test(b.image || '')) return err(rs, 400, 'Foto inválida.'); if (k === 'txt' && !t) return err(rs, 400, 'Escreve o estado.');
-  await q('INSERT INTO statuses(user_id,kind,text,image) VALUES($1,$2,$3,$4)', [rq.u.id, k, t, k === 'foto' ? b.image : null]); io.emit('refresh'); rs.json({ ok: 1 });
+  await q('INSERT INTO statuses(user_id,kind,text,image,bg) VALUES($1,$2,$3,$4,$5)', [rq.u.id, k, t, k === 'foto' ? b.image : null, /^#[0-9a-f]{6}$/i.test(b.bg || '') ? b.bg : null]); io.emit('refresh'); rs.json({ ok: 1 });
 }));
 app.delete('/api/statuses/:id', auth, wrap(async (rq, rs) => { await q('DELETE FROM statuses WHERE id=$1 AND (user_id=$2 OR $3)', [rq.params.id, rq.u.id, rq.u.role === 'admin']); io.emit('refresh'); rs.json({ ok: 1 }); }));
 app.post('/api/statuses/:id/view', auth, wrap(async (rq, rs) => {
@@ -161,10 +173,14 @@ app.post('/api/groups/:id/members/:uid/role', auth, wrap(async (rq, rs) => {
   if (r === 'member' && +rq.params.uid === rq.u.id && !(await q(`SELECT 1 FROM group_members WHERE group_id=$1 AND role='admin' AND user_id<>$2`, [rq.params.id, rq.u.id])).length) return err(rs, 400, 'Promove outro admin antes de deixares de ser admin.');
   await q('UPDATE group_members SET role=$3 WHERE group_id=$1 AND user_id=$2', [rq.params.id, rq.params.uid, r]); io.emit('refresh'); rs.json({ ok: 1 });
 }));
-app.get('/api/groups/:id/messages', auth, wrap(async (rq, rs) => { if (await myGm(rq, rs)) rs.json((await q('SELECT m.id,m.group_id,m.user_id,u.name,m.body,m.created_at FROM group_msgs m JOIN users u ON u.id=m.user_id WHERE m.group_id=$1 ORDER BY m.id DESC LIMIT 150', [rq.params.id])).reverse()); }));
+app.get('/api/groups/:id/messages', auth, wrap(async (rq, rs) => { if (await myGm(rq, rs)) rs.json((await q('SELECT m.id,m.group_id,m.user_id,u.name,m.body,m.created_at,m.reply_to,m.edited,m.fwd FROM group_msgs m JOIN users u ON u.id=m.user_id WHERE m.group_id=$1 ORDER BY m.id DESC LIMIT 150', [rq.params.id])).reverse()); }));
 app.post('/api/groups/:id/messages', auth, wrap(async (rq, rs) => {
   if (!active(rq, rs) || !(await myGm(rq, rs))) return; const b = String(rq.body.body || '').trim().slice(0, 300); if (!b) return err(rs, 400, 'Mensagem vazia.');
-  const [m] = await q('INSERT INTO group_msgs(group_id,user_id,body) VALUES($1,$2,$3) RETURNING *', [rq.params.id, rq.u.id, b]); io.to('grp' + m.group_id).emit('gmsg', { ...m, name: rq.u.name }); rs.json({ ok: 1 });
+  const [m] = await q('INSERT INTO group_msgs(group_id,user_id,body,reply_to,fwd) VALUES($1,$2,$3,$4,$5) RETURNING *', [rq.params.id, rq.u.id, b, rid(rq.body.reply_to), !!rq.body.fwd]); io.to('grp' + m.group_id).emit('gmsg', { ...m, name: rq.u.name }); rs.json({ ok: 1 });
+}));
+app.put('/api/groups/:gid/messages/:id', auth, wrap(async (rq, rs) => {
+  const b = canEdit(rq, rs); if (b === null) return; const r = await q(`UPDATE group_msgs SET body=$4,edited=true WHERE id=$1 AND group_id=$2 AND user_id=$3 AND body !~ '^(🎤audio:|::stk:)' RETURNING id,group_id,body,edited`, [rq.params.id, rq.params.gid, rq.u.id, b]);
+  if (!r.length) return err(rs, 404, 'Não podes editar esta mensagem.'); io.to('grp' + r[0].group_id).emit('editg', r[0]); rs.json({ ok: 1 });
 }));
 app.delete('/api/groups/:gid/messages/:id', auth, wrap(async (rq, rs) => {
   const r = await q(`DELETE FROM group_msgs WHERE id=$1 AND group_id=$2 AND (user_id=$3 OR $4 OR EXISTS(SELECT 1 FROM group_members WHERE group_id=$2 AND user_id=$3 AND role='admin')) RETURNING id`, [rq.params.id, rq.params.gid, rq.u.id, rq.u.role === 'admin']);
@@ -176,6 +192,10 @@ app.post('/api/stickers', auth, wrap(async (rq, rs) => {
   const im = String(rq.body.image || ''); if (!/^data:image\/(png|webp);base64,/.test(im) || im.length > 400000) return err(rs, 400, 'Imagem inválida ou demasiado grande.');
   if ((await q('SELECT count(*)::int n FROM stickers WHERE user_id=$1', [rq.u.id]))[0].n >= 60) return err(rs, 400, 'Já tens 60 stickers. Apaga alguns.');
   const [s] = await q('INSERT INTO stickers(user_id,image) VALUES($1,$2) RETURNING id', [rq.u.id, im]); rs.json({ id: s.id });
+}));
+app.post('/api/stickers/:id/copy', auth, wrap(async (rq, rs) => {
+  if ((await q('SELECT count(*)::int n FROM stickers WHERE user_id=$1', [rq.u.id]))[0].n >= 60) return err(rs, 400, 'Já tens 60 stickers. Apaga alguns.');
+  const [s] = await q('INSERT INTO stickers(user_id,image) SELECT $2::int,image FROM stickers WHERE id=$1 RETURNING id', [rq.params.id, rq.u.id]); if (!s) return err(rs, 404, 'Sticker não encontrado.'); rs.json({ id: s.id });
 }));
 app.delete('/api/stickers/:id', auth, wrap(async (rq, rs) => { await q('DELETE FROM stickers WHERE id=$1 AND user_id=$2', [rq.params.id, rq.u.id]); rs.json({ ok: 1 }); }));
 app.get('/api/stickers/:id/img', auth, img('stickers'));
@@ -202,18 +222,6 @@ app.post('/api/events', auth, mod, wrap(async (rq, rs) => {
   await q('INSERT INTO events(user_id,title,body,image,starts_at) VALUES($1,$2,$3,$4,$5)', [rq.u.id, String(b.title).slice(0, 80), String(b.body || '').slice(0, 500), b.image || null, b.starts_at || null]); io.emit('refresh'); rs.json({ ok: 1 });
 }));
 app.delete('/api/events/:id', auth, mod, wrap(async (rq, rs) => { await q('DELETE FROM events WHERE id=$1', [rq.params.id]); io.emit('refresh'); rs.json({ ok: 1 }); }));
-// ---- Quiz ----
-app.get('/api/quizzes', auth, wrap(async (rq, rs) => rs.json(await q(`SELECT z.id,z.title,jsonb_array_length(z.questions)::int total,(SELECT jsonb_agg(jsonb_build_object('q',e->>'q','o',e->'o')) FROM jsonb_array_elements(z.questions) e) qs,(SELECT score FROM quiz_scores s WHERE s.quiz_id=z.id AND s.user_id=$1) mine FROM quizzes z ORDER BY z.id DESC`, [rq.u.id]))));
-app.post('/api/quizzes', auth, mod, wrap(async (rq, rs) => {
-  const qs = (rq.body.questions || []).filter(x => x.q && Array.isArray(x.o) && x.o.length > 1 && Number.isInteger(x.a)).slice(0, 30); if (!String(rq.body.title || '').trim() || !qs.length) return err(rs, 400, 'Quiz inválido: precisa de título e perguntas com uma opção marcada com *.');
-  await q('INSERT INTO quizzes(title,questions,user_id) VALUES($1,$2,$3)', [String(rq.body.title).slice(0, 80), JSON.stringify(qs), rq.u.id]); io.emit('refresh'); rs.json({ ok: 1 });
-}));
-app.post('/api/quizzes/:id/answer', auth, wrap(async (rq, rs) => {
-  const [z] = await q('SELECT questions FROM quizzes WHERE id=$1', [rq.params.id]); if (!z) return err(rs, 404, 'Não existe.');
-  const a = rq.body.answers || [], score = z.questions.reduce((s, x, i) => s + (a[i] === x.a ? 1 : 0), 0);
-  await q('INSERT INTO quiz_scores VALUES($1,$2,$3,$4) ON CONFLICT(quiz_id,user_id) DO UPDATE SET score=GREATEST(quiz_scores.score,$3),total=$4', [rq.params.id, rq.u.id, score, z.questions.length]);
-  rs.json({ score, total: z.questions.length, board: await q('SELECT u.name,s.score FROM quiz_scores s JOIN users u ON u.id=s.user_id WHERE s.quiz_id=$1 ORDER BY s.score DESC,u.name LIMIT 5', [rq.params.id]) });
-}));
 // ---- Administração (o fundador promove, bane e remove) ----
 app.get('/api/admin/users', auth, adm, wrap(async (rq, rs) => rs.json(await q('SELECT id,username,name,classe,role,status,avisos FROM users ORDER BY id'))));
 app.post('/api/admin/:id/:a', auth, adm, wrap(async (rq, rs) => {
@@ -229,8 +237,8 @@ const online = () => io.emit('online', new Set([...io.sockets.sockets.values()].
 io.use(async (s, n) => { try { const { id } = jwt.verify(s.handshake.auth.token, SECRET); const [u] = await q('SELECT * FROM users WHERE id=$1', [id]); if (!u || ['suspenso', 'banido'].includes(u.status)) throw 0; s.u = u; n(); } catch { n(new Error('auth')); } });
 io.on('connection', async s => {
   s.join('u' + s.u.id); (await q('SELECT group_id g FROM group_members WHERE user_id=$1', [s.u.id])).forEach(r => s.join('grp' + r.g)); online();
-  let last = 0; s.on('msg', async x => { try { if (Date.now() - last < 600) return; last = Date.now(); const [u] = await q('SELECT status FROM users WHERE id=$1', [s.u.id]); if (u.status !== 'ativo') return s.emit('blocked'); const b = String(x || '').trim().slice(0, 300); if (!b) return;
-    const [m] = await q('INSERT INTO messages(user_id,body) VALUES($1,$2) RETURNING id,user_id,body,created_at', [s.u.id, b]); io.emit('msg', { ...m, name: s.u.name }); } catch (e) { console.error(e); } });
+  let last = 0; s.on('msg', async x => { try { if (Date.now() - last < 600) return; last = Date.now(); const [u] = await q('SELECT status FROM users WHERE id=$1', [s.u.id]); if (u.status !== 'ativo') return s.emit('blocked'); const o = x && typeof x === 'object' ? x : { body: x }, b = String(o.body || '').trim().slice(0, 300); if (!b) return;
+    const [m] = await q('INSERT INTO messages(user_id,body,reply_to,fwd) VALUES($1,$2,$3,$4) RETURNING id,user_id,body,created_at,reply_to,edited,fwd', [s.u.id, b, rid(o.reply_to), !!o.fwd]); io.emit('msg', { ...m, name: s.u.name }); } catch (e) { console.error(e); } });
   s.on('disconnect', online);
 });
 app.use(express.static(path.join(dir, 'public'), { index: 'index.html' }));
