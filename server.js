@@ -40,8 +40,8 @@ await q(`UPDATE users SET role='admin' WHERE lower(name)=$1 AND role<>'admin'`, 
 })();
 const purge = () => Promise.all([q('DELETE FROM media WHERE expires_at<now()'), q('DELETE FROM statuses WHERE expires_at<now()')]).catch(console.error); purge(); setInterval(purge, 36e5); // áudios apagados após 48 h
 
-const app = express(), srv = http.createServer(app), io = new Server(srv, { maxHttpBufferSize: 1e5 });
-app.set('trust proxy', 1); app.use(express.json({ limit: '3mb' })); app.get('/health', (rq, rs) => rs.send('ok'));
+const app = express(), srv = http.createServer(app), io = new Server(srv, { maxHttpBufferSize: 1e5, pingInterval: 10000, pingTimeout: 8000 });
+app.set('trust proxy', 1); try { app.use(require('compression')()); } catch (e) { /* opcional: npm i compression */ } app.use(express.json({ limit: '3mb' })); app.get('/health', (rq, rs) => rs.send('ok'));
 const err = (r, c, e) => r.status(c).json({ e }), tok = u => jwt.sign({ id: u.id }, SECRET, { expiresIn: '60d' });
 const isOwner = u => u.name.toLowerCase() === OWNER && u.role === 'admin';
 const me = u => ({ id: u.id, username: u.username, name: u.name, genero: u.genero, classe: u.classe, sala: u.sala, curso: u.curso, estados: u.estados, bio: u.bio, foto: u.foto, role: u.role, status: u.status, avisos: u.avisos, owner: isOwner(u) });
@@ -261,6 +261,6 @@ io.on('connection', async s => {
 // Junta o push ao service worker e à página existentes, sem mexer nos teus ficheiros em public/
 const fs = require('fs');
 app.get('/sw.js', (rq, rs) => fs.readFile(path.join(dir, 'public', 'sw.js'), 'utf8', (e, c) => rs.type('application/javascript').set('Cache-Control', 'no-cache').send("importScripts('/push-sw.js');\n" + (e ? '' : c))));
-app.get(['/', '/index.html'], (rq, rs, n) => fs.readFile(path.join(dir, 'public', 'index.html'), 'utf8', (e, h) => e ? n() : rs.type('html').send(h.includes('/push.js') ? h : h.replace('</body>', '<script src="/push.js"></script></body>'))));
+app.get(['/', '/index.html'], (rq, rs, n) => fs.readFile(path.join(dir, 'public', 'index.html'), 'utf8', (e, h) => e ? n() : rs.type('html').send(h.includes('/live.js') ? h : h.replace('</body>', '<script src="/live.js"></script><script src="/push.js"></script></body>'))));
 app.use(express.static(path.join(dir, 'public'), { index: 'index.html' }));
 ready.then(() => srv.listen(process.env.PORT || 3000, () => console.log('IMTELC Connect no ar')));
