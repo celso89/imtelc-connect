@@ -1,2 +1,16 @@
-{"name":"imtelc-connect","version":"3.0.0","scripts":{"start":"node server.js"},"engines":{"node":">=18"},
-"dependencies":{"bcryptjs":"^2.4.3","express":"^4.19.2","jsonwebtoken":"^9.0.2","pg":"^8.13.0","socket.io":"^4.7.5"}}
+{
+  "name": "imtelc-connect",
+  "version": "1.0.0",
+  "private": true,
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "express": "^4.19.2",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.11.5",
+    "socket.io": "^4.7.5",
+    "web-push": "^3.6.7"
+  }
+}
