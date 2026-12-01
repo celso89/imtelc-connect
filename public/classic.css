@@ -1,0 +1,9 @@
+/* Aspecto clássico do IMTELC Connect: cores e layout como antes (base.css). */
+/* Linhas de chat: sem o cinzento nativo dos botões. */
+button.ci{display:flex;width:100%;margin:0;background:transparent;color:var(--t);border:0;border-bottom:1px solid var(--l);border-radius:0;font:inherit;text-align:left;padding:10px 12px;gap:12px;align-items:center;box-shadow:none}
+button.ci:last-child{border-bottom:0}
+/* Sem pesquisa/filtros nem botão de ajuda no cabeçalho. */
+.cc-list-tools,.imc-guia-launch:not(.imc-guia-in-chat){display:none!important}
+/* Outros botões nativos sem fundo cinzento. */
+.cc-tools button,.cc-filters button,.cc-older,.cc-result{background:transparent;color:var(--t);border:1px solid var(--l)}
+.cc-tools button[aria-pressed=true]{background:color-mix(in srgb,var(--v2) 12%,transparent);color:var(--o);border-color:var(--o)}
