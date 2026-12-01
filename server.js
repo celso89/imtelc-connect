@@ -155,26 +155,6 @@ app.get('/api/reactions', auth, wrap(async (rq, rs) => {
   else return err(rs, 400, 'Tipo inválido.');
   rs.json(rows);
 }));
-// ---- Menções (@nome; @todos só para administradores) ----
-async function mentionIds(body, sender, ids) {
-  if (!body || !body.includes('@') || !ids.length) return [];
-  const bd = body.toLowerCase(), okEnd = i => !/[\p{L}\d]/u.test(bd[i] || ' ');
-  const hit = name => { const t = '@' + name.toLowerCase(); let i = bd.indexOf(t); while (i >= 0) { if ((i === 0 || /\s/.test(bd[i - 1])) && okEnd(i + t.length)) return true; i = bd.indexOf(t, i + 1); } return false; };
-  if (sender.role === 'admin' && hit('todos')) return ids;
-  return (await q('SELECT id,name FROM users WHERE id=ANY($1::int[])', [ids])).filter(u => hit(u.name)).map(u => u.id);
-}
-async function notifyGroup(m, u, b) { try {
-  const mem = (await q('SELECT user_id FROM group_members WHERE group_id=$1 AND user_id<>$2', [m.group_id, u.id])).map(x => x.user_id), mn = await mentionIds(b, u, mem);
-  push(mem.filter(x => !mn.includes(x)), { title: u.name + ' (grupo)', body: preview(b), tag: 'g' + m.group_id });
-  push(mn, { title: u.name + ' mencionou-te', body: preview(b), tag: 'mn' + m.id });
-} catch (e) { console.error(e.message); } }
-async function notifyChat(m, u, b) { try {
-  const all = (await q(`SELECT id FROM users WHERE id<>$1 AND status NOT IN ('suspenso','banido')`, [u.id])).map(x => x.id), mn = await mentionIds(b, u, all);
-  const subs = (await q('SELECT DISTINCT user_id FROM push_subs WHERE user_id<>$1', [u.id])).map(x => x.user_id);
-  push(subs.filter(x => !mn.includes(x)), { title: 'Chat geral · ' + u.name, body: preview(b), tag: 'chat' });
-  push(mn, { title: u.name + ' mencionou-te no chat geral', body: preview(b), tag: 'mn' + m.id });
-} catch (e) { console.error(e.message); } }
-app.get('/api/online', auth, (rq, rs) => rs.json([...new Set([...io.sockets.sockets.values()].map(x => x.u.id))]));
 // ---- Mensagens ----
 const rid = v => Number.isInteger(+v) && +v > 0 ? +v : null, special = b => /^(🎤audio:|::stk:)/.test(b), canEdit = (rq, rs) => { if (!active(rq, rs)) return null; const b = String(rq.body.body || '').trim().slice(0, 300); if (!b || special(b)) { err(rs, 400, 'Texto inválido.'); return null; } return b; };
 app.get('/api/messages', auth, wrap(async (rq, rs) => rs.json((await q('SELECT m.id,m.user_id,u.name,m.body,m.created_at,m.reply_to,m.edited,m.fwd FROM messages m JOIN users u ON u.id=m.user_id ORDER BY m.id DESC LIMIT 150')).reverse())));
@@ -272,7 +252,7 @@ app.post('/api/groups/:id/members/:uid/role', auth, wrap(async (rq, rs) => {
 app.get('/api/groups/:id/messages', auth, wrap(async (rq, rs) => { if (await myGm(rq, rs)) rs.json((await q('SELECT m.id,m.group_id,m.user_id,u.name,m.body,m.created_at,m.reply_to,m.edited,m.fwd FROM group_msgs m JOIN users u ON u.id=m.user_id WHERE m.group_id=$1 ORDER BY m.id DESC LIMIT 150', [rq.params.id])).reverse()); }));
 app.post('/api/groups/:id/messages', auth, wrap(async (rq, rs) => {
   if (!active(rq, rs) || !(await myGm(rq, rs))) return; const b = String(rq.body.body || '').trim().slice(0, 300); if (!b) return err(rs, 400, 'Mensagem vazia.');
-  const [m] = await q('INSERT INTO group_msgs(group_id,user_id,body,reply_to,fwd) VALUES($1,$2,$3,$4,$5) RETURNING *', [rq.params.id, rq.u.id, b, rid(rq.body.reply_to), !!rq.body.fwd]); io.to('grp' + m.group_id).emit('gmsg', { ...m, name: rq.u.name }); notifyGroup(m, rq.u, b); rs.json({ ok: 1 });
+  const [m] = await q('INSERT INTO group_msgs(group_id,user_id,body,reply_to,fwd) VALUES($1,$2,$3,$4,$5) RETURNING *', [rq.params.id, rq.u.id, b, rid(rq.body.reply_to), !!rq.body.fwd]); io.to('grp' + m.group_id).emit('gmsg', { ...m, name: rq.u.name }); q('SELECT user_id FROM group_members WHERE group_id=$1 AND user_id<>$2', [m.group_id, rq.u.id]).then(r => push(r.map(x => x.user_id), { title: rq.u.name + ' (grupo)', body: preview(b), tag: 'g' + m.group_id })).catch(console.error); rs.json({ ok: 1 });
 }));
 app.put('/api/groups/:gid/messages/:id', auth, wrap(async (rq, rs) => {
   const b = canEdit(rq, rs); if (b === null) return; const r = await q(`UPDATE group_msgs SET body=$4,edited=true WHERE id=$1 AND group_id=$2 AND user_id=$3 AND body !~ '^(🎤audio:|::stk:)' RETURNING id,group_id,body,edited`, [rq.params.id, rq.params.gid, rq.u.id, b]);
@@ -355,12 +335,12 @@ io.on('connection', async s => {
   s.join('u' + s.u.id); (await q('SELECT group_id g FROM group_members WHERE user_id=$1', [s.u.id])).forEach(r => s.join('grp' + r.g)); online();
   q('UPDATE dms SET delivered_at=now() WHERE to_id=$1 AND delivered_at IS NULL RETURNING id,from_id', [s.u.id]).then(r => { const by = {}; r.forEach(x => (by[x.from_id] = by[x.from_id] || []).push(x.id)); Object.entries(by).forEach(([f, ids]) => io.to('u' + f).emit('dmdelivered', { to: s.u.id, ids })); }).catch(console.error);
   let last = 0; s.on('msg', async x => { try { if (Date.now() - last < 600) return; last = Date.now(); const [u] = await q('SELECT status FROM users WHERE id=$1', [s.u.id]); if (u.status !== 'ativo') return s.emit('blocked'); const o = x && typeof x === 'object' ? x : { body: x }, b = String(o.body || '').trim().slice(0, 300); if (!b) return;
-    const [m] = await q('INSERT INTO messages(user_id,body,reply_to,fwd) VALUES($1,$2,$3,$4) RETURNING id,user_id,body,created_at,reply_to,edited,fwd', [s.u.id, b, rid(o.reply_to), !!o.fwd]); io.emit('msg', { ...m, name: s.u.name }); notifyChat(m, s.u, b); } catch (e) { console.error(e); } });
+    const [m] = await q('INSERT INTO messages(user_id,body,reply_to,fwd) VALUES($1,$2,$3,$4) RETURNING id,user_id,body,created_at,reply_to,edited,fwd', [s.u.id, b, rid(o.reply_to), !!o.fwd]); io.emit('msg', { ...m, name: s.u.name }); q('SELECT DISTINCT user_id FROM push_subs WHERE user_id<>$1', [s.u.id]).then(r => push(r.map(x => x.user_id), { title: 'Chat geral · ' + s.u.name, body: preview(b), tag: 'chat' })).catch(console.error); } catch (e) { console.error(e); } });
   s.on('disconnect', online);
 });
 // Junta o push ao service worker e à página existentes, sem mexer nos teus ficheiros em public/
 const fs = require('fs');
-const inject = h => { if (!h.includes('/theme.js')) h = h.replace('</head>', '<script src="/theme.js"></script></head>'); if (!h.includes('/live.js')) h = h.replace('</body>', '<script src="/live.js"></script><script src="/push.js"></script><script src="/staff.js"></script><script src="/wallpaper.js"></script><script src="/qr.js"></script><script src="/chatplus.js"></script><script src="/mentions.js"></script></body>'); return h; };
+const inject = h => { if (!h.includes('/theme.js')) h = h.replace('</head>', '<script src="/theme.js"></script></head>'); if (!h.includes('/live.js')) h = h.replace('</body>', '<script src="/live.js"></script><script src="/push.js"></script><script src="/staff.js"></script><script src="/wallpaper.js"></script><script src="/qr.js"></script><script src="/chatplus.js"></script></body>'); return h; };
 app.get('/sw.js', (rq, rs) => fs.readFile(path.join(dir, 'public', 'sw.js'), 'utf8', (e, c) => rs.type('application/javascript').set('Cache-Control', 'no-cache').send("importScripts('/push-sw.js');\n" + (e ? '' : c))));
 app.get(['/', '/index.html'], (rq, rs, n) => fs.readFile(path.join(dir, 'public', 'index.html'), 'utf8', (e, h) => e ? n() : rs.type('html').send(inject(h))));
 app.use(express.static(path.join(dir, 'public'), { index: 'index.html' }));
