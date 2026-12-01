@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>IMTELC Connect</title><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" type="image/png" href="/img/favicon.png"><link rel="apple-touch-icon" href="/img/apple-touch-icon.png"><meta property="og:type" content="website"><meta property="og:title" content="IMTELC Connect"><meta property="og:description" content="A rede dos alunos do IMTELC: chats, grupos, estados e eventos."><meta property="og:image" content="https://imtelc-connect.onrender.com/img/og-image.png"><meta name="twitter:card" content="summary_large_image"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="description" content="Rede dos alunos do IMTELC: chats, perfis e amigos."><meta name="theme-color" content="#7b1230"><meta name="color-scheme" content="light dark">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<link rel="stylesheet" href="/base.css">
+<script src="/theme.js"></script>
+<link rel="stylesheet" href="/connect.css">
+<link rel="stylesheet" href="/connect-chat.css">
+<link rel="stylesheet" href="/admin-dashboard.css">
+<link rel="stylesheet" href="/guia.css">
+<link rel="stylesheet" href="/bots.css">
+</head>
+<body>
+
+<header><img class="lg" src="/img/logo.png" alt="IMTELC" aria-label="IMTELC"><h1>IMTELC Connect<small>ensino médio · 10ª–13ª classe</small></h1>
+<button id="inst" class="b s sm" style="display:none;color:#fff;border-color:#fff" onclick="inst()">Instalar</button><button class="b s sm" style="color:#fff;border-color:#fff" onclick="share()">Partilhar</button></header>
+<div id="off">Sem ligação à internet. As mensagens podem não chegar.</div><noscript>Ativa o JavaScript para usar o IMTELC Connect.</noscript><main id="app"><p class="em">A carregar…</p></main><div id="pv" onclick="this.classList.remove('on')"></div><div id="sv"></div><div id="toast" role="status"></div>
+<nav id="nav"></nav>
+<div id="modal" onclick="if(event.target===this)this.classList.remove('on')"><div class="card" id="mbox"></div></div>
+<script src="/socket.io/socket.io.js"></script>
+<script src="/app.js"></script>
+<script src="/live.js"></script>
+<script src="/push.js"></script>
+<script src="/staff.js"></script>
+<script src="/wallpaper.js"></script>
+<script src="/qr.js"></script>
+<script src="/chatplus.js"></script>
+<script src="/admin.js"></script>
+<script src="/settings.js"></script>
+<script src="/connect-chat.js"></script>
+<script src="/guia.js"></script>
+<script src="/bots.js"></script>
+<script src="/start.js"></script>
+</body>
+</html>

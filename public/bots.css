@@ -1,0 +1,54 @@
+#imtelc-bots {
+  box-sizing: border-box;
+  width: min(32rem, calc(100% - 1.5rem));
+  max-width: none;
+  max-height: min(38rem, calc(100dvh - 2rem));
+  padding: 0;
+  border: 1px solid var(--l, #d8dce0);
+  border-radius: 1.25rem;
+  background: var(--card, #fff);
+  color: var(--t, #21252a);
+  box-shadow: var(--sh, 0 1rem 3rem #0003);
+  overscroll-behavior: contain;
+}
+
+#imtelc-bots::backdrop { background: #0b1420a6; }
+#imtelc-bots .ib-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: 1rem 1.125rem;
+  border-bottom: 1px solid var(--l, #d8dce0);
+  background: color-mix(in srgb, var(--v2, #7b1230) 8%, var(--card, #fff));
+}
+#imtelc-bots .ib-kicker { color: var(--m, #505763); font-size: .8125rem; font-weight: 700; }
+#imtelc-bots .ib-title { margin: .125rem 0 0; color: inherit; font-size: 1.375rem; line-height: 1.2; }
+#imtelc-bots .ib-content { padding: 1rem 1.125rem; }
+#imtelc-bots .ib-content > :first-child, #imtelc-bots [aria-live] > :first-child { margin-top: 0; }
+#imtelc-bots .ib-content > :last-child, #imtelc-bots [aria-live] > :last-child { margin-bottom: 0; }
+#imtelc-bots button {
+  min-height: 44px;
+  border: 1px solid var(--l, #d8dce0);
+  border-radius: .75rem;
+  background: var(--card, #fff);
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+#imtelc-bots button:hover { background: var(--bg, #f2f4f7); }
+#imtelc-bots :focus-visible { outline: 2px solid var(--v2, #7b1230); outline-offset: 2px; }
+#imtelc-bots .ib-title:focus { outline: none; }
+#imtelc-bots .ib-close { flex: none; min-width: 44px; font-size: 1.5rem; line-height: 1; }
+#imtelc-bots .ib-link { margin-top: 1rem; padding: .5rem .875rem; font-weight: 700; text-align: start; }
+#imtelc-bots .ib-list { padding-inline-start: 1.25rem; }
+#imtelc-bots .ib-list li + li { margin-top: .5rem; }
+#imtelc-bots :is(.ib-commands, .ib-events) { display: grid; gap: .5rem; padding: 0; list-style: none; }
+#imtelc-bots .ib-commands button { display: block; width: 100%; padding: .5rem .75rem; text-align: start; }
+#imtelc-bots .ib-commands code { color: var(--v2, #7b1230); font-weight: 700; }
+#imtelc-bots :is(.ib-commands span, .ib-events time) { display: block; color: var(--m, #505763); font-size: .875rem; }
+#imtelc-bots .ib-events li { padding: .5rem .75rem; border-inline-start: 3px solid var(--v2, #7b1230); overflow-wrap: anywhere; }
+
+@media (max-width: 37rem) {
+  #imtelc-bots { margin-bottom: max(.75rem, env(safe-area-inset-bottom, .75rem)); }
+}
