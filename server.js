@@ -36,6 +36,7 @@ for (const s of [
  `ALTER TABLE group_msgs ADD COLUMN IF NOT EXISTS reply_to bigint`, `ALTER TABLE group_msgs ADD COLUMN IF NOT EXISTS edited boolean DEFAULT false`, `ALTER TABLE group_msgs ADD COLUMN IF NOT EXISTS fwd boolean DEFAULT false`,
  `DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='users_role_ok2') THEN ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_ok; ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check; ALTER TABLE users ADD CONSTRAINT users_role_ok2 CHECK (role = ANY (ARRAY['aluno','mod','admin','direcao'])); END IF; END $$`,
  `DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='users_status_ok') THEN ALTER TABLE users DROP CONSTRAINT IF EXISTS users_status_check; ALTER TABLE users ADD CONSTRAINT users_status_ok CHECK (status = ANY (ARRAY['ativo','castigado','suspenso','banido'])); END IF; END $$`,
+ `ALTER TABLE users ADD COLUMN IF NOT EXISTS session_version bigint NOT NULL DEFAULT 0`,
  `CREATE INDEX IF NOT EXISTS i_dms ON dms(from_id,to_id,id)`, `CREATE INDEX IF NOT EXISTS i_gm ON group_msgs(group_id,id)`,
  `CREATE INDEX IF NOT EXISTS i_st ON statuses(expires_at)`, `CREATE INDEX IF NOT EXISTS i_media ON media(expires_at)`,
  `CREATE UNIQUE INDEX IF NOT EXISTS u_like ON likes(from_id,to_id)`, `CREATE INDEX IF NOT EXISTS i_fr ON friendships(a,b)`
@@ -46,16 +47,19 @@ const purge = () => Promise.all([q('DELETE FROM media WHERE expires_at<now()'), 
 
 const app = express(), srv = http.createServer(app), io = new Server(srv, { maxHttpBufferSize: 1e5, pingInterval: 10000, pingTimeout: 8000 });
 app.set('trust proxy', 1); try { app.use(require('compression')()); } catch (e) { /* opcional: npm i compression */ } app.use(express.json({ limit: '3mb' })); app.get('/health', (rq, rs) => rs.send('ok'));
-const err = (r, c, e) => r.status(c).json({ e }), tok = u => jwt.sign({ id: u.id }, SECRET, { expiresIn: '60d' });
+const err = (r, c, e) => r.status(c).json({ e }), tok = u => jwt.sign({ id: u.id, sv: +u.session_version || 0 }, SECRET, { expiresIn: '60d' });
+const svOk = (t, u) => (+t.sv || 0) === (+u.session_version || 0);
 const isOwner = u => u.name.toLowerCase() === OWNER && u.role === 'admin';
 const me = u => ({ id: u.id, username: u.username, name: u.name, genero: u.genero, classe: u.classe, sala: u.sala, curso: u.curso, estados: u.estados, bio: u.bio, foto: u.foto, role: u.role, status: u.status, avisos: u.avisos, owner: isOwner(u) });
 const wrap = f => (a, b, c) => f(a, b, c).catch(e => { console.error(e); err(b, 500, 'Erro no servidor.'); });
-async function auth(rq, rs, n) { try { const { id } = jwt.verify((rq.headers.authorization || '').slice(7) || rq.query.t || '', SECRET); const [u] = await q('SELECT * FROM users WHERE id=$1', [id]); if (!u || ['suspenso', 'banido'].includes(u.status)) throw 0; rq.u = u; n(); } catch { err(rs, 401, 'Sessão expirada.'); } }
+async function auth(rq, rs, n) { try { const t = jwt.verify((rq.headers.authorization || '').slice(7) || rq.query.t || '', SECRET); const [u] = await q('SELECT * FROM users WHERE id=$1', [t.id]); if (!u || ['suspenso', 'banido'].includes(u.status) || !svOk(t, u)) throw 0; rq.u = u; n(); } catch { err(rs, 401, 'Sessão expirada.'); } }
 const mod = (rq, rs, n) => ['admin', 'mod'].includes(rq.u.role) ? n() : err(rs, 403, 'Sem permissão.');
 const adm = (rq, rs, n) => rq.u.role === 'admin' ? n() : err(rs, 403, 'Só administradores.');
 const active = (rq, rs) => rq.u.status === 'ativo' || (err(rs, 403, 'Estás castigado: não podes enviar.'), false);
 
+let getSettings = async () => ({ reg_open: true, dir_code: process.env.DIRECAO_CODE || '' });
 app.post('/api/register', wrap(async (rq, rs) => {
+  if (!(await getSettings()).reg_open) return err(rs, 403, 'As inscrições estão fechadas de momento.');
   const b = rq.body, un = String(b.username || '').trim().toLowerCase();
   if (!/^[a-z0-9_.]{3,20}$/.test(un) || String(b.password || '').length < 6 || !String(b.name || '').trim()) return err(rs, 400, 'Preenche o nome, o utilizador (3 a 20 letras/números) e a palavra-passe (6+).');
   if ((await q('SELECT 1 FROM users WHERE lower(username)=$1', [un])).length) return err(rs, 409, 'Esse utilizador já existe.');
@@ -69,7 +73,7 @@ const same = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(Strin
 const tooMany = ip => { const t = tries.get(ip); return !!t && t.n >= 5 && Date.now() - t.t < 9e5; };
 const failed = ip => { const t = tries.get(ip); if (!t || Date.now() - t.t > 9e5) tries.set(ip, { n: 1, t: Date.now() }); else t.n++; };
 app.post('/api/register-direcao', wrap(async (rq, rs) => {
-  const code = process.env.DIRECAO_CODE; if (!code) return err(rs, 503, 'O registo da direção ainda não está ativo.');
+  const code = (await getSettings()).dir_code; if (!code) return err(rs, 503, 'O registo da direção ainda não está ativo.');
   if (tooMany(rq.ip)) return err(rs, 429, 'Demasiadas tentativas. Tenta daqui a 15 minutos.');
   const b = rq.body || {}; if (!same(b.code || '', code)) { failed(rq.ip); return err(rs, 403, 'Código da direção inválido.'); }
   const un = String(b.username || '').trim().toLowerCase(), cargo = String(b.cargo || '').trim().slice(0, 40);
@@ -160,7 +164,7 @@ const rid = v => Number.isInteger(+v) && +v > 0 ? +v : null, special = b => /^(�
 app.get('/api/messages', auth, wrap(async (rq, rs) => rs.json((await q('SELECT m.id,m.user_id,u.name,m.body,m.created_at,m.reply_to,m.edited,m.fwd FROM messages m JOIN users u ON u.id=m.user_id ORDER BY m.id DESC LIMIT 150')).reverse())));
 app.get('/api/dms', auth, wrap(async (rq, rs) => rs.json((await q('SELECT id,from_id,to_id,body,created_at,reply_to,edited,fwd,delivered_at,read_at FROM dms WHERE from_id=$1 OR to_id=$1 ORDER BY id DESC LIMIT 500', [rq.u.id])).reverse())));
 app.post('/api/dm/:id', auth, wrap(async (rq, rs) => {
-  if (!active(rq, rs)) return; const b = String(rq.body.body || '').trim().slice(0, 300), to = +rq.params.id; if (!b) return err(rs, 400, 'Mensagem vazia.');
+  if (!active(rq, rs)) return; const b = String(rq.body.body || '').trim().slice(0, 300), to = +rq.params.id; if (!b) return err(rs, 400, 'Mensagem vazia.'); if (!(await media.canSend(b, rq.u.id))) return err(rs, 403, 'Áudio indisponível.');
   const on = (await io.in('u' + to).fetchSockets()).length > 0;
   const [d] = await q('INSERT INTO dms(from_id,to_id,body,reply_to,fwd,delivered_at) VALUES($1,$2,$3,$4,$5,CASE WHEN $6::boolean THEN now() END) RETURNING *', [rq.u.id, to, b, rid(rq.body.reply_to), !!rq.body.fwd, on]); io.to('u' + to).to('u' + rq.u.id).emit('dm', d); push([to], { title: rq.u.name, body: preview(b), tag: 'dm' + rq.u.id }); rs.json(d);
 }));
@@ -180,14 +184,15 @@ const delMsg = admin => wrap(async (rq, rs) => {
   const r = await q(`DELETE FROM messages WHERE id=$1 AND ($2 OR user_id=$3) RETURNING id`, [rq.params.id, rq.u.role === 'admin' && admin, rq.u.id]);
   if (!r.length) return err(rs, 404, 'Não encontrada.'); io.emit('del', r[0].id); rs.json({ ok: 1 });
 });
-app.delete('/api/message/:id', auth, delMsg(false)); app.delete('/api/admin/message/:id', auth, adm, delMsg(true));
+app.delete('/api/message/:id', auth, delMsg(false));
+const media = require('./lib/media')(q);
 // ---- Áudio (máx. 1 min no cliente, ~900 KB no servidor, apagado após 48 h) ----
 app.post('/api/audio', auth, express.raw({ type: 'audio/*', limit: '900kb' }), wrap(async (rq, rs) => {
   if (!active(rq, rs)) return; if (!Buffer.isBuffer(rq.body) || !rq.body.length) return err(rs, 400, 'Áudio vazio.');
   const [m] = await q('INSERT INTO media(user_id,mime,data) VALUES($1,$2,$3) RETURNING id', [rq.u.id, rq.headers['content-type'].split(';')[0], rq.body]); rs.json({ id: m.id });
 }));
 app.get('/api/audio/:id', auth, wrap(async (rq, rs) => {
-  const [m] = await q('SELECT mime,data FROM media WHERE id=$1 AND expires_at>now()', [rq.params.id]); if (!m) return rs.status(404).end();
+  const [m] = /^\d+$/.test(rq.params.id) ? [await media.get(+rq.params.id, rq.u.id, true)] : []; if (!m) return rs.status(404).end();
   const b = m.data, r = /bytes=(\d*)-(\d*)/.exec(rq.headers.range || ''); rs.type(m.mime).set({ 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, max-age=3600' });
   if (r) { const s = +r[1] || 0, e = r[2] ? +r[2] : b.length - 1; return rs.status(206).set('Content-Range', `bytes ${s}-${e}/${b.length}`).send(b.subarray(s, e + 1)); } rs.send(b);
 }));
@@ -251,7 +256,7 @@ app.post('/api/groups/:id/members/:uid/role', auth, wrap(async (rq, rs) => {
 }));
 app.get('/api/groups/:id/messages', auth, wrap(async (rq, rs) => { if (await myGm(rq, rs)) rs.json((await q('SELECT m.id,m.group_id,m.user_id,u.name,m.body,m.created_at,m.reply_to,m.edited,m.fwd FROM group_msgs m JOIN users u ON u.id=m.user_id WHERE m.group_id=$1 ORDER BY m.id DESC LIMIT 150', [rq.params.id])).reverse()); }));
 app.post('/api/groups/:id/messages', auth, wrap(async (rq, rs) => {
-  if (!active(rq, rs) || !(await myGm(rq, rs))) return; const b = String(rq.body.body || '').trim().slice(0, 300); if (!b) return err(rs, 400, 'Mensagem vazia.');
+  if (!active(rq, rs) || !(await myGm(rq, rs))) return; const b = String(rq.body.body || '').trim().slice(0, 300); if (!b) return err(rs, 400, 'Mensagem vazia.'); if (!(await media.canSend(b, rq.u.id))) return err(rs, 403, 'Áudio indisponível.');
   const [m] = await q('INSERT INTO group_msgs(group_id,user_id,body,reply_to,fwd) VALUES($1,$2,$3,$4,$5) RETURNING *', [rq.params.id, rq.u.id, b, rid(rq.body.reply_to), !!rq.body.fwd]); io.to('grp' + m.group_id).emit('gmsg', { ...m, name: rq.u.name }); q('SELECT user_id FROM group_members WHERE group_id=$1 AND user_id<>$2', [m.group_id, rq.u.id]).then(r => push(r.map(x => x.user_id), { title: rq.u.name + ' (grupo)', body: preview(b), tag: 'g' + m.group_id })).catch(console.error); rs.json({ ok: 1 });
 }));
 app.put('/api/groups/:gid/messages/:id', auth, wrap(async (rq, rs) => {
@@ -318,23 +323,17 @@ app.delete('/api/staff/posts/:id', auth, staff, wrap(async (rq, rs) => {
   const r = await q(`DELETE FROM events WHERE id=$1 AND kind IN ('comunicado','atividade') AND ($2 OR user_id=$3) RETURNING id`, [rq.params.id, rq.u.role === 'admin', rq.u.id]);
   if (!r.length) return err(rs, 404, 'Não encontrada ou não és o autor.'); io.emit('refresh'); rs.json({ ok: 1 });
 }));
-// ---- Administração (o fundador promove, bane e remove) ----
-app.get('/api/admin/users', auth, adm, wrap(async (rq, rs) => rs.json(await q('SELECT id,username,name,classe,role,status,avisos FROM users ORDER BY id'))));
-app.post('/api/admin/:id/:a', auth, adm, wrap(async (rq, rs) => {
-  const id = +rq.params.id, a = rq.params.a, [t] = await q('SELECT * FROM users WHERE id=$1', [id]);
-  if (!t) return err(rs, 404, 'Não existe.'); if (t.id === rq.u.id || (t.role === 'admin' && !(isOwner(rq.u) && !isOwner(t)))) return err(rs, 403, 'Só o fundador altera outros administradores.');
-  if (['promover', 'rebaixar', 'banir', 'remover', 'tornaradmin', 'tirar'].includes(a) && !isOwner(rq.u)) return err(rs, 403, 'Só o fundador pode fazer isto.');
-  const S = { avisar: `avisos=avisos+1,status=CASE WHEN avisos+1>=3 THEN 'castigado' ELSE status END`, castigar: `status='castigado'`, suspender: `status='suspenso'`, reativar: `status='ativo',avisos=0`, banir: `status='banido'`, promover: `role='mod'`, rebaixar: `role='aluno'`, tornaradmin: `role='admin'`, tirar: `role='aluno'` };
-  if (a === 'remover') await q('DELETE FROM users WHERE id=$1', [id]); else if (S[a]) await q(`UPDATE users SET ${S[a]} WHERE id=$1`, [id]); else return err(rs, 400, 'Ação inválida.');
-  if (['suspender', 'banir', 'remover'].includes(a)) io.to('u' + id).emit('kick'); if (a === 'castigar') io.to('u' + id).emit('blocked'); io.emit('refresh'); rs.json({ ok: 1 });
-}));
+// ---- Painel de administração e histórico (lib/) ----
+getSettings = require('./lib/admin')({ app, pool, q, auth, adm, wrap, err, io, isOwner, bcrypt, ready });
+require('./lib/history')({ app, auth, wrap, err, q });
 // ---- Tempo real ----
+app.get('/api/online', auth, (rq, rs) => rs.json([...new Set([...io.sockets.sockets.values()].map(x => x.u && x.u.id).filter(Boolean))]));
 const online = () => io.emit('online', new Set([...io.sockets.sockets.values()].map(s => s.u.id)).size);
-io.use(async (s, n) => { try { const { id } = jwt.verify(s.handshake.auth.token, SECRET); const [u] = await q('SELECT * FROM users WHERE id=$1', [id]); if (!u || ['suspenso', 'banido'].includes(u.status)) throw 0; s.u = u; n(); } catch { n(new Error('auth')); } });
+io.use(async (s, n) => { try { const t = jwt.verify(s.handshake.auth.token, SECRET); const [u] = await q('SELECT * FROM users WHERE id=$1', [t.id]); if (!u || ['suspenso', 'banido'].includes(u.status) || !svOk(t, u)) throw 0; s.u = u; n(); } catch { n(new Error('auth')); } });
 io.on('connection', async s => {
   s.join('u' + s.u.id); (await q('SELECT group_id g FROM group_members WHERE user_id=$1', [s.u.id])).forEach(r => s.join('grp' + r.g)); online();
   q('UPDATE dms SET delivered_at=now() WHERE to_id=$1 AND delivered_at IS NULL RETURNING id,from_id', [s.u.id]).then(r => { const by = {}; r.forEach(x => (by[x.from_id] = by[x.from_id] || []).push(x.id)); Object.entries(by).forEach(([f, ids]) => io.to('u' + f).emit('dmdelivered', { to: s.u.id, ids })); }).catch(console.error);
-  let last = 0; s.on('msg', async x => { try { if (Date.now() - last < 600) return; last = Date.now(); const [u] = await q('SELECT status FROM users WHERE id=$1', [s.u.id]); if (u.status !== 'ativo') return s.emit('blocked'); const o = x && typeof x === 'object' ? x : { body: x }, b = String(o.body || '').trim().slice(0, 300); if (!b) return;
+  let last = 0; s.on('msg', async x => { try { if (Date.now() - last < 600) return; last = Date.now(); const [u] = await q('SELECT status FROM users WHERE id=$1', [s.u.id]); if (u.status !== 'ativo') return s.emit('blocked'); const o = x && typeof x === 'object' ? x : { body: x }, b = String(o.body || '').trim().slice(0, 300); if (!b || !(await media.canSend(b, s.u.id))) return;
     const [m] = await q('INSERT INTO messages(user_id,body,reply_to,fwd) VALUES($1,$2,$3,$4) RETURNING id,user_id,body,created_at,reply_to,edited,fwd', [s.u.id, b, rid(o.reply_to), !!o.fwd]); io.emit('msg', { ...m, name: s.u.name }); q('SELECT DISTINCT user_id FROM push_subs WHERE user_id<>$1', [s.u.id]).then(r => push(r.map(x => x.user_id), { title: 'Chat geral · ' + s.u.name, body: preview(b), tag: 'chat' })).catch(console.error); } catch (e) { console.error(e); } });
   s.on('disconnect', online);
 });
