@@ -1,7 +1,7 @@
 body.ad-open { overflow: hidden; }
 #imtelc-admin {
-  --ad-bg: var(--bg, #f2f7f6); --ad-card: var(--card, var(--c, #fff)); --ad-ink: var(--t, #182828);
-  --ad-muted: var(--m, #566967); --ad-line: var(--l, #d7e4e2); --ad-accent: var(--v2, #06765f);
+  --ad-bg: var(--bg, #fbf6f2); --ad-card: var(--card, var(--c, #fff)); --ad-ink: var(--t, #2a1118);
+  --ad-muted: var(--m, #7d6a70); --ad-line: var(--l, #ead9d9); --ad-accent: var(--v2, #a3203f);
   --ad-hover: color-mix(in srgb, var(--ad-accent) 12%, var(--ad-card));
   --ad-danger: var(--red, #c62a48); --ad-radius: 16px;
   position: fixed; inset: 0; z-index: 200; display: none; flex-direction: column;
@@ -26,8 +26,8 @@ body.ad-open { overflow: hidden; }
 #imtelc-admin .ad-button { background: var(--ad-card); color: var(--ad-ink); border: 1px solid var(--ad-line); padding: .55rem .7rem; }
 #imtelc-admin .ad-button:hover:not(:disabled) { background: var(--ad-hover); }
 #imtelc-admin .ad-button:disabled { opacity: .48; cursor: default; }
-#imtelc-admin .ad-button.ad-primary { color: #fff; background: #126c58; border-color: #126c58; }
-#imtelc-admin .ad-button.ad-primary:hover:not(:disabled) { background: #095241; }
+#imtelc-admin .ad-button.ad-primary { color: #fff; background: var(--ad-accent); border-color: var(--ad-accent); }
+#imtelc-admin .ad-button.ad-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--ad-accent) 82%, #000); }
 #imtelc-admin .ad-button.ad-danger { color: var(--ad-danger); }
 #imtelc-admin .ad-button.ad-danger-solid { color: #fff; background: #9e2941; border-color: #9e2941; }
 #imtelc-admin .ad-button.ad-danger-solid:hover:not(:disabled) { background: #872337; }
@@ -75,7 +75,7 @@ body.ad-open { overflow: hidden; }
 #imtelc-admin .ad-user-body { border-top: 1px solid var(--ad-line); padding: .35rem .8rem .75rem; }
 #imtelc-admin .ad-user-body > p { margin-top: .55rem; }
 #imtelc-admin .ad-tag { font-weight: 650; font-size: .78em; padding: .2rem .5rem; border-radius: 999px; background: var(--ad-bg); border: 1px solid var(--ad-line); }
-#imtelc-admin .ad-tag.ad-good { background: #d8f4e9; color: #155545; border-color: #bce3d6; }
+#imtelc-admin .ad-tag.ad-good { background: #d8f4e9; color: var(--ad-accent); border-color: #bce3d6; }
 #imtelc-admin .ad-tag.ad-alert { background: #fae5da; color: #794129; border-color: #f1d1c1; }
 #imtelc-admin .ad-actions, #imtelc-admin .ad-report-head { display: flex; gap: .45rem; flex-wrap: wrap; align-items: center; }
 #imtelc-admin .ad-actions { margin-top: .65rem; }
