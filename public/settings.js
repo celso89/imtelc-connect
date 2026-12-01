@@ -202,6 +202,7 @@ ${grp(row('out', 'Terminar sessão', '', '', 'logout()', 'red'))}<p class="snote
   } catch (e) {}
   // ---------- separador "Config." na barra de baixo ----------
   function navFix() {
+    return; // mantém o separador «Perfil» como antes
     const b = document.querySelector('#nav button[onclick="go(\'perfil\')"]'); if (!b || b.dataset.cfg) return; b.dataset.cfg = '1';
     const s = b.querySelector('svg'); if (s) s.innerHTML = ICN.gear; [...b.childNodes].forEach(n => { if (n.nodeType === 3) n.textContent = 'Config.'; });
   }
