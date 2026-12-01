@@ -27,7 +27,11 @@ for (const s of [
  `CREATE TABLE IF NOT EXISTS push_subs(id serial PRIMARY KEY,user_id int,endpoint text UNIQUE,p256dh text,auth text,created_at timestamptz DEFAULT now())`,
  `CREATE INDEX IF NOT EXISTS i_push ON push_subs(user_id)`,
  `CREATE TABLE IF NOT EXISTS events(id serial PRIMARY KEY,user_id int,title text,body text,image text,starts_at timestamptz,created_at timestamptz DEFAULT now())`,
- `ALTER TABLE events ADD COLUMN IF NOT EXISTS kind text`, `ALTER TABLE messages ADD COLUMN IF NOT EXISTS reply_to bigint`, `ALTER TABLE messages ADD COLUMN IF NOT EXISTS edited boolean DEFAULT false`, `ALTER TABLE messages ADD COLUMN IF NOT EXISTS fwd boolean DEFAULT false`,
+ `ALTER TABLE events ADD COLUMN IF NOT EXISTS kind text`,
+ `CREATE TABLE IF NOT EXISTS reactions(id bigserial PRIMARY KEY,kind text,target_id bigint,user_id int,emoji text,created_at timestamptz DEFAULT now(),UNIQUE(kind,target_id,user_id))`,
+ `CREATE INDEX IF NOT EXISTS i_react ON reactions(kind,target_id)`,
+ `DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='dms' AND column_name='delivered_at') THEN ALTER TABLE dms ADD COLUMN delivered_at timestamptz; ALTER TABLE dms ADD COLUMN IF NOT EXISTS read_at timestamptz; UPDATE dms SET delivered_at=created_at, read_at=created_at; END IF; END $$`,
+ `ALTER TABLE dms ADD COLUMN IF NOT EXISTS read_at timestamptz`, `ALTER TABLE messages ADD COLUMN IF NOT EXISTS reply_to bigint`, `ALTER TABLE messages ADD COLUMN IF NOT EXISTS edited boolean DEFAULT false`, `ALTER TABLE messages ADD COLUMN IF NOT EXISTS fwd boolean DEFAULT false`,
  `ALTER TABLE dms ADD COLUMN IF NOT EXISTS reply_to bigint`, `ALTER TABLE dms ADD COLUMN IF NOT EXISTS edited boolean DEFAULT false`, `ALTER TABLE dms ADD COLUMN IF NOT EXISTS fwd boolean DEFAULT false`,
  `ALTER TABLE group_msgs ADD COLUMN IF NOT EXISTS reply_to bigint`, `ALTER TABLE group_msgs ADD COLUMN IF NOT EXISTS edited boolean DEFAULT false`, `ALTER TABLE group_msgs ADD COLUMN IF NOT EXISTS fwd boolean DEFAULT false`,
  `DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='users_role_ok2') THEN ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_ok; ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check; ALTER TABLE users ADD CONSTRAINT users_role_ok2 CHECK (role = ANY (ARRAY['aluno','mod','admin','direcao'])); END IF; END $$`,
@@ -38,7 +42,7 @@ for (const s of [
 ]) { try { await q(s); } catch (e) { console.error('migração:', e.message); } }
 await q(`UPDATE users SET role='admin' WHERE lower(name)=$1 AND role<>'admin'`, [OWNER]); // Celso Martinho = fundador + admin
 })();
-const purge = () => Promise.all([q('DELETE FROM media WHERE expires_at<now()'), q('DELETE FROM statuses WHERE expires_at<now()')]).catch(console.error); purge(); setInterval(purge, 36e5); // áudios apagados após 48 h
+const purge = () => Promise.all([q('DELETE FROM media WHERE expires_at<now()'), q('DELETE FROM statuses WHERE expires_at<now()'), q(`DELETE FROM reactions WHERE (kind='status' AND target_id NOT IN (SELECT id FROM statuses)) OR (kind='dm' AND target_id NOT IN (SELECT id FROM dms)) OR (kind='msg' AND target_id NOT IN (SELECT id FROM messages)) OR (kind='grp' AND target_id NOT IN (SELECT id FROM group_msgs))`)]).catch(console.error); purge(); setInterval(purge, 36e5); // áudios apagados após 48 h
 
 const app = express(), srv = http.createServer(app), io = new Server(srv, { maxHttpBufferSize: 1e5, pingInterval: 10000, pingTimeout: 8000 });
 app.set('trust proxy', 1); try { app.use(require('compression')()); } catch (e) { /* opcional: npm i compression */ } app.use(express.json({ limit: '3mb' })); app.get('/health', (rq, rs) => rs.send('ok'));
@@ -113,13 +117,52 @@ app.post('/api/push/subscribe', auth, wrap(async (rq, rs) => {
   await q('INSERT INTO push_subs(user_id,endpoint,p256dh,auth) VALUES($1,$2,$3,$4) ON CONFLICT(endpoint) DO UPDATE SET user_id=excluded.user_id,p256dh=excluded.p256dh,auth=excluded.auth', [rq.u.id, x.endpoint, k.p256dh, k.auth]); rs.json({ ok: 1 });
 }));
 app.post('/api/push/unsubscribe', auth, wrap(async (rq, rs) => { await q('DELETE FROM push_subs WHERE endpoint=$1 AND user_id=$2', [String((rq.body || {}).endpoint || ''), rq.u.id]); rs.json({ ok: 1 }); }));
+// ---- Vistos (✓ enviada, ✓✓ entregue, ✓✓ azul lida) e reações ----
+app.post('/api/dm/read/:peer', auth, wrap(async (rq, rs) => {
+  const p = +rq.params.peer; if (!(p > 0)) return err(rs, 400, 'Inválido.');
+  const r = await q('UPDATE dms SET read_at=now(),delivered_at=COALESCE(delivered_at,now()) WHERE to_id=$1 AND from_id=$2 AND read_at IS NULL RETURNING id', [rq.u.id, p]);
+  if (r.length) io.to('u' + p).emit('dmread', { by: rq.u.id, ids: r.map(x => x.id) }); rs.json({ ok: 1, n: r.length });
+}));
+const RX_OK = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+async function rxTarget(u, kind, id) {
+  if (kind === 'msg') return (await q('SELECT 1 FROM messages WHERE id=$1', [id])).length ? {} : null;
+  if (kind === 'dm') { const [d] = await q('SELECT from_id,to_id FROM dms WHERE id=$1 AND (from_id=$2 OR to_id=$2)', [id, u.id]); return d ? { ids: [d.from_id, d.to_id] } : null; }
+  if (kind === 'grp') { const [m] = await q('SELECT m.group_id FROM group_msgs m JOIN group_members x ON x.group_id=m.group_id AND x.user_id=$2 WHERE m.id=$1', [id, u.id]); return m ? { grp: m.group_id } : null; }
+  if (kind === 'status') { const [t] = await q('SELECT user_id FROM statuses WHERE id=$1 AND expires_at>now()', [id]); return t ? { owner: t.user_id } : null; }
+  return null;
+}
+app.post('/api/react', auth, wrap(async (rq, rs) => {
+  if (!active(rq, rs)) return; const { kind, id, emoji } = rq.body || {}, t = +id;
+  if (!['msg', 'dm', 'grp', 'status'].includes(kind) || !(t > 0) || !RX_OK.includes(emoji)) return err(rs, 400, 'Reação inválida.');
+  const a = await rxTarget(rq.u, kind, t); if (!a) return err(rs, 404, 'Não encontrado.');
+  const ex = await q('SELECT emoji FROM reactions WHERE kind=$1 AND target_id=$2 AND user_id=$3', [kind, t, rq.u.id]); let added = false;
+  if (ex.length && ex[0].emoji === emoji) await q('DELETE FROM reactions WHERE kind=$1 AND target_id=$2 AND user_id=$3', [kind, t, rq.u.id]);
+  else { await q('INSERT INTO reactions(kind,target_id,user_id,emoji) VALUES($1,$2,$3,$4) ON CONFLICT(kind,target_id,user_id) DO UPDATE SET emoji=excluded.emoji,created_at=now()', [kind, t, rq.u.id, emoji]); added = true; }
+  const items = await q('SELECT user_id,emoji FROM reactions WHERE kind=$1 AND target_id=$2 ORDER BY id', [kind, t]), p = { kind, id: t, items };
+  if (kind === 'msg') io.emit('react', p); else if (kind === 'grp') io.to('grp' + a.grp).emit('react', p); else if (kind === 'dm') io.to('u' + a.ids[0]).to('u' + a.ids[1]).emit('react', p);
+  else { io.to('u' + a.owner).emit('react', p); if (a.owner !== rq.u.id) io.to('u' + rq.u.id).emit('react', { kind, id: t, items: items.filter(x => x.user_id === rq.u.id) }); }
+  if (added && kind === 'dm') push([a.ids.find(x => x !== rq.u.id)].filter(Boolean), { title: rq.u.name, body: 'reagiu ' + emoji + ' à tua mensagem', tag: 'rx' + t });
+  if (added && kind === 'status' && a.owner !== rq.u.id) push([a.owner], { title: rq.u.name, body: 'reagiu ' + emoji + ' ao teu estado', tag: 'rxs' + t });
+  rs.json({ ok: 1, items: kind === 'status' && a.owner !== rq.u.id ? items.filter(x => x.user_id === rq.u.id) : items });
+}));
+app.get('/api/reactions', auth, wrap(async (rq, rs) => {
+  const kind = String(rq.query.kind || ''), ids = String(rq.query.ids || '').split(',').map(Number).filter(n => n > 0).slice(0, 600); if (!ids.length) return rs.json([]);
+  const sel = 'SELECT r.target_id AS id,r.user_id,r.emoji FROM reactions r', ord = ' ORDER BY r.id'; let rows;
+  if (kind === 'msg') rows = await q(sel + " WHERE r.kind='msg' AND r.target_id=ANY($1::bigint[])" + ord, [ids]);
+  else if (kind === 'dm') rows = await q(sel + " JOIN dms d ON d.id=r.target_id WHERE r.kind='dm' AND r.target_id=ANY($1::bigint[]) AND (d.from_id=$2 OR d.to_id=$2)" + ord, [ids, rq.u.id]);
+  else if (kind === 'grp') rows = await q(sel + " JOIN group_msgs m ON m.id=r.target_id JOIN group_members x ON x.group_id=m.group_id AND x.user_id=$2 WHERE r.kind='grp' AND r.target_id=ANY($1::bigint[])" + ord, [ids, rq.u.id]);
+  else if (kind === 'status') rows = await q(sel + " JOIN statuses s ON s.id=r.target_id WHERE r.kind='status' AND r.target_id=ANY($1::bigint[]) AND (s.user_id=$2 OR r.user_id=$2)" + ord, [ids, rq.u.id]);
+  else return err(rs, 400, 'Tipo inválido.');
+  rs.json(rows);
+}));
 // ---- Mensagens ----
 const rid = v => Number.isInteger(+v) && +v > 0 ? +v : null, special = b => /^(🎤audio:|::stk:)/.test(b), canEdit = (rq, rs) => { if (!active(rq, rs)) return null; const b = String(rq.body.body || '').trim().slice(0, 300); if (!b || special(b)) { err(rs, 400, 'Texto inválido.'); return null; } return b; };
 app.get('/api/messages', auth, wrap(async (rq, rs) => rs.json((await q('SELECT m.id,m.user_id,u.name,m.body,m.created_at,m.reply_to,m.edited,m.fwd FROM messages m JOIN users u ON u.id=m.user_id ORDER BY m.id DESC LIMIT 150')).reverse())));
-app.get('/api/dms', auth, wrap(async (rq, rs) => rs.json((await q('SELECT id,from_id,to_id,body,created_at,reply_to,edited,fwd FROM dms WHERE from_id=$1 OR to_id=$1 ORDER BY id DESC LIMIT 500', [rq.u.id])).reverse())));
+app.get('/api/dms', auth, wrap(async (rq, rs) => rs.json((await q('SELECT id,from_id,to_id,body,created_at,reply_to,edited,fwd,delivered_at,read_at FROM dms WHERE from_id=$1 OR to_id=$1 ORDER BY id DESC LIMIT 500', [rq.u.id])).reverse())));
 app.post('/api/dm/:id', auth, wrap(async (rq, rs) => {
   if (!active(rq, rs)) return; const b = String(rq.body.body || '').trim().slice(0, 300), to = +rq.params.id; if (!b) return err(rs, 400, 'Mensagem vazia.');
-  const [d] = await q('INSERT INTO dms(from_id,to_id,body,reply_to,fwd) VALUES($1,$2,$3,$4,$5) RETURNING *', [rq.u.id, to, b, rid(rq.body.reply_to), !!rq.body.fwd]); io.to('u' + to).to('u' + rq.u.id).emit('dm', d); push([to], { title: rq.u.name, body: preview(b), tag: 'dm' + rq.u.id }); rs.json(d);
+  const on = (await io.in('u' + to).fetchSockets()).length > 0;
+  const [d] = await q('INSERT INTO dms(from_id,to_id,body,reply_to,fwd,delivered_at) VALUES($1,$2,$3,$4,$5,CASE WHEN $6::boolean THEN now() END) RETURNING *', [rq.u.id, to, b, rid(rq.body.reply_to), !!rq.body.fwd, on]); io.to('u' + to).to('u' + rq.u.id).emit('dm', d); push([to], { title: rq.u.name, body: preview(b), tag: 'dm' + rq.u.id }); rs.json(d);
 }));
 app.delete('/api/dm/:id', auth, wrap(async (rq, rs) => {
   const r = await q('DELETE FROM dms WHERE id=$1 AND from_id=$2 RETURNING *', [rq.params.id, rq.u.id]); if (!r.length) return err(rs, 404, 'Não encontrada.');
@@ -290,13 +333,14 @@ const online = () => io.emit('online', new Set([...io.sockets.sockets.values()].
 io.use(async (s, n) => { try { const { id } = jwt.verify(s.handshake.auth.token, SECRET); const [u] = await q('SELECT * FROM users WHERE id=$1', [id]); if (!u || ['suspenso', 'banido'].includes(u.status)) throw 0; s.u = u; n(); } catch { n(new Error('auth')); } });
 io.on('connection', async s => {
   s.join('u' + s.u.id); (await q('SELECT group_id g FROM group_members WHERE user_id=$1', [s.u.id])).forEach(r => s.join('grp' + r.g)); online();
+  q('UPDATE dms SET delivered_at=now() WHERE to_id=$1 AND delivered_at IS NULL RETURNING id,from_id', [s.u.id]).then(r => { const by = {}; r.forEach(x => (by[x.from_id] = by[x.from_id] || []).push(x.id)); Object.entries(by).forEach(([f, ids]) => io.to('u' + f).emit('dmdelivered', { to: s.u.id, ids })); }).catch(console.error);
   let last = 0; s.on('msg', async x => { try { if (Date.now() - last < 600) return; last = Date.now(); const [u] = await q('SELECT status FROM users WHERE id=$1', [s.u.id]); if (u.status !== 'ativo') return s.emit('blocked'); const o = x && typeof x === 'object' ? x : { body: x }, b = String(o.body || '').trim().slice(0, 300); if (!b) return;
     const [m] = await q('INSERT INTO messages(user_id,body,reply_to,fwd) VALUES($1,$2,$3,$4) RETURNING id,user_id,body,created_at,reply_to,edited,fwd', [s.u.id, b, rid(o.reply_to), !!o.fwd]); io.emit('msg', { ...m, name: s.u.name }); q('SELECT DISTINCT user_id FROM push_subs WHERE user_id<>$1', [s.u.id]).then(r => push(r.map(x => x.user_id), { title: 'Chat geral · ' + s.u.name, body: preview(b), tag: 'chat' })).catch(console.error); } catch (e) { console.error(e); } });
   s.on('disconnect', online);
 });
 // Junta o push ao service worker e à página existentes, sem mexer nos teus ficheiros em public/
 const fs = require('fs');
-const inject = h => { if (!h.includes('/theme.js')) h = h.replace('</head>', '<script src="/theme.js"></script></head>'); if (!h.includes('/live.js')) h = h.replace('</body>', '<script src="/live.js"></script><script src="/push.js"></script><script src="/staff.js"></script><script src="/wallpaper.js"></script><script src="/qr.js"></script></body>'); return h; };
+const inject = h => { if (!h.includes('/theme.js')) h = h.replace('</head>', '<script src="/theme.js"></script></head>'); if (!h.includes('/live.js')) h = h.replace('</body>', '<script src="/live.js"></script><script src="/push.js"></script><script src="/staff.js"></script><script src="/wallpaper.js"></script><script src="/qr.js"></script><script src="/chatplus.js"></script></body>'); return h; };
 app.get('/sw.js', (rq, rs) => fs.readFile(path.join(dir, 'public', 'sw.js'), 'utf8', (e, c) => rs.type('application/javascript').set('Cache-Control', 'no-cache').send("importScripts('/push-sw.js');\n" + (e ? '' : c))));
 app.get(['/', '/index.html'], (rq, rs, n) => fs.readFile(path.join(dir, 'public', 'index.html'), 'utf8', (e, h) => e ? n() : rs.type('html').send(inject(h))));
 app.use(express.static(path.join(dir, 'public'), { index: 'index.html' }));
