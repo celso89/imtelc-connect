@@ -1,7 +1,7 @@
 // IMTELC Connect: atualização automática + botão "Atualizar" (sem precisar de recarregar a página)
 (function () {
   let busy = false, hooked = null, last = 0, hiddenAt = 0;
-  const sig = a => (a || []).map(m => m.id + ':' + (m.edited ? 1 : 0) + ':' + String(m.body || '').length).join(',');
+  const sig = a => (a || []).map(m => m.id + ':' + (m.edited ? 1 : 0) + ':' + String(m.body || '').length + ':' + (m.read_at ? 2 : m.delivered_at ? 1 : 0)).join(',');
   const ready = () => typeof ME !== 'undefined' && ME && typeof T !== 'undefined' && T;
 
   async function sync(full) {
