@@ -1,7 +1,6 @@
 /* IMTELC Connect · load after the legacy inline styles.
    Behavior (visibility, layer order, keyboard resizing) stays in the app. */
 :root {
-  color-scheme: light;
   --cn-hover: #f9eeee;
   --cn-accent-soft: #f6e4e8;
   --cn-thread: #f4ebe8;
@@ -40,6 +39,16 @@
 }
 
 html { accent-color: var(--v2); }
+
+/* Botões nativos (linhas de chat, filtros, ajuda) sem a cor cinzenta do navegador. */
+button.ci { background: transparent; border: 0; border-bottom: 1px solid var(--l); border-radius: 0; color: var(--t); }
+button.ci:last-child { border-bottom: 0; }
+.cl { background: var(--card); border: 1px solid var(--l); }
+.cc-list-tools input { background: var(--card); color: var(--t); border: 1px solid var(--l); }
+.cc-filters button, .cc-tools button, .cc-older { background: transparent; color: var(--t); border: 1px solid var(--l); }
+.cc-filters button[aria-pressed=true], .cc-tools button[aria-pressed=true] { background: var(--cn-accent-soft); color: var(--o); border-color: var(--o); }
+body > header .b.s, body > header .imc-guia-launch { background: transparent !important; color: #fff !important; border: 1px solid #ffffffa6 !important; box-shadow: none; }
+body > header .b.s:hover, body > header .imc-guia-launch:hover { background: #ffffff26 !important; }
 body {
   background: radial-gradient(1200px 500px at 50% -200px, color-mix(in srgb, var(--v) 14%, transparent), transparent), var(--bg);
   line-height: 1.45;
