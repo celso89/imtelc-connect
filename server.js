@@ -6,11 +6,8 @@ const q = async (s, a = []) => (await pool.query(s, a)).rows;
 // ---- Notificações push (chegam mesmo com o site fechado) ----
 let wp = null; try { wp = require('web-push'); wp.setVapidDetails(process.env.VAPID_SUBJECT || 'mailto:celsomartinho.008@gmail.com', process.env.VAPID_PUBLIC, process.env.VAPID_PRIVATE); } catch (e) { console.error('push desligado:', e.message); wp = null; }
 const preview = b => /^🎤audio:/.test(b) ? '🎤 Mensagem de voz' : /^::stk:/.test(b) ? '🖼️ Sticker' : String(b).slice(0, 100);
-const push = async (ids, p) => { if (!wp || !ids.length) return; try { const tg = String(p.tag || ''), cat = /^dm/.test(tg) ? 'dm' : /^g\d/.test(tg) ? 'grp' : tg === 'chat' ? 'chat' : /^mn/.test(tg) ? 'mn' : /^rx/.test(tg) ? 'rx' : /^fr/.test(tg) ? 'fr' : /^staff/.test(tg) ? 'staff' : null;
-  if (cat) { const off = (await q("SELECT user_id FROM user_settings WHERE user_id=ANY($1::int[]) AND data->>$2::text='false'", [ids, 'n_' + cat])).map(x => x.user_id); ids = ids.filter(i => !off.includes(i)); if (!ids.length) return; }
-  const subs = await q('SELECT id,endpoint,p256dh,auth FROM push_subs WHERE user_id=ANY($1::int[])', [ids]), data = JSON.stringify(p);
+const push = async (ids, p) => { if (!wp || !ids.length) return; try { const subs = await q('SELECT id,endpoint,p256dh,auth FROM push_subs WHERE user_id=ANY($1::int[])', [ids]), data = JSON.stringify(p);
   await Promise.all(subs.map(x => wp.sendNotification({ endpoint: x.endpoint, keys: { p256dh: x.p256dh, auth: x.auth } }, data, { TTL: 86400 }).catch(e => { if ([404, 410].includes(e.statusCode)) return q('DELETE FROM push_subs WHERE id=$1', [x.id]); console.error('push:', e.statusCode || e.message); }))); } catch (e) { console.error('push:', e.message); } };
-const appSet = async k => ((await q('SELECT value FROM app_settings WHERE key=$1', [k]))[0] || {}).value;
 // ---- Base de dados: só ADICIONA (não mexe em users, messages, dms, friendships, likes) ----
 const ready = (async () => {
 for (const s of [
@@ -30,16 +27,7 @@ for (const s of [
  `CREATE TABLE IF NOT EXISTS push_subs(id serial PRIMARY KEY,user_id int,endpoint text UNIQUE,p256dh text,auth text,created_at timestamptz DEFAULT now())`,
  `CREATE INDEX IF NOT EXISTS i_push ON push_subs(user_id)`,
  `CREATE TABLE IF NOT EXISTS events(id serial PRIMARY KEY,user_id int,title text,body text,image text,starts_at timestamptz,created_at timestamptz DEFAULT now())`,
- `ALTER TABLE events ADD COLUMN IF NOT EXISTS kind text`,
- `CREATE TABLE IF NOT EXISTS reactions(id bigserial PRIMARY KEY,kind text,target_id bigint,user_id int,emoji text,created_at timestamptz DEFAULT now(),UNIQUE(kind,target_id,user_id))`,
- `CREATE INDEX IF NOT EXISTS i_react ON reactions(kind,target_id)`,
- `DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='dms' AND column_name='delivered_at') THEN ALTER TABLE dms ADD COLUMN delivered_at timestamptz; ALTER TABLE dms ADD COLUMN IF NOT EXISTS read_at timestamptz; UPDATE dms SET delivered_at=created_at, read_at=created_at; END IF; END $$`,
- `ALTER TABLE dms ADD COLUMN IF NOT EXISTS read_at timestamptz`,
- `CREATE TABLE IF NOT EXISTS user_settings(user_id int PRIMARY KEY,data jsonb DEFAULT '{}'::jsonb)`,
- `CREATE TABLE IF NOT EXISTS blocks(user_id int,blocked_id int,created_at timestamptz DEFAULT now(),PRIMARY KEY(user_id,blocked_id))`,
- `CREATE TABLE IF NOT EXISTS admin_log(id bigserial PRIMARY KEY,admin_id int,target_id int,action text,detail text,created_at timestamptz DEFAULT now())`,
- `CREATE TABLE IF NOT EXISTS reports(id bigserial PRIMARY KEY,reporter_id int,target_id int,msg_kind text,msg_id bigint,snippet text,reason text,status text DEFAULT 'aberta',closed_by int,closed_at timestamptz,created_at timestamptz DEFAULT now())`,
- `CREATE TABLE IF NOT EXISTS app_settings(key text PRIMARY KEY,value text)`, `ALTER TABLE messages ADD COLUMN IF NOT EXISTS reply_to bigint`, `ALTER TABLE messages ADD COLUMN IF NOT EXISTS edited boolean DEFAULT false`, `ALTER TABLE messages ADD COLUMN IF NOT EXISTS fwd boolean DEFAULT false`,
+ `ALTER TABLE events ADD COLUMN IF NOT EXISTS kind text`, `ALTER TABLE messages ADD COLUMN IF NOT EXISTS reply_to bigint`, `ALTER TABLE messages ADD COLUMN IF NOT EXISTS edited boolean DEFAULT false`, `ALTER TABLE messages ADD COLUMN IF NOT EXISTS fwd boolean DEFAULT false`,
  `ALTER TABLE dms ADD COLUMN IF NOT EXISTS reply_to bigint`, `ALTER TABLE dms ADD COLUMN IF NOT EXISTS edited boolean DEFAULT false`, `ALTER TABLE dms ADD COLUMN IF NOT EXISTS fwd boolean DEFAULT false`,
  `ALTER TABLE group_msgs ADD COLUMN IF NOT EXISTS reply_to bigint`, `ALTER TABLE group_msgs ADD COLUMN IF NOT EXISTS edited boolean DEFAULT false`, `ALTER TABLE group_msgs ADD COLUMN IF NOT EXISTS fwd boolean DEFAULT false`,
  `DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='users_role_ok2') THEN ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_ok; ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check; ALTER TABLE users ADD CONSTRAINT users_role_ok2 CHECK (role = ANY (ARRAY['aluno','mod','admin','direcao'])); END IF; END $$`,
@@ -50,7 +38,7 @@ for (const s of [
 ]) { try { await q(s); } catch (e) { console.error('migração:', e.message); } }
 await q(`UPDATE users SET role='admin' WHERE lower(name)=$1 AND role<>'admin'`, [OWNER]); // Celso Martinho = fundador + admin
 })();
-const purge = () => Promise.all([q('DELETE FROM media WHERE expires_at<now()'), q('DELETE FROM statuses WHERE expires_at<now()'), q(`DELETE FROM reactions WHERE (kind='status' AND target_id NOT IN (SELECT id FROM statuses)) OR (kind='dm' AND target_id NOT IN (SELECT id FROM dms)) OR (kind='msg' AND target_id NOT IN (SELECT id FROM messages)) OR (kind='grp' AND target_id NOT IN (SELECT id FROM group_msgs))`)]).catch(console.error); purge(); setInterval(purge, 36e5); // áudios apagados após 48 h
+const purge = () => Promise.all([q('DELETE FROM media WHERE expires_at<now()'), q('DELETE FROM statuses WHERE expires_at<now()')]).catch(console.error); purge(); setInterval(purge, 36e5); // áudios apagados após 48 h
 
 const app = express(), srv = http.createServer(app), io = new Server(srv, { maxHttpBufferSize: 1e5, pingInterval: 10000, pingTimeout: 8000 });
 app.set('trust proxy', 1); try { app.use(require('compression')()); } catch (e) { /* opcional: npm i compression */ } app.use(express.json({ limit: '3mb' })); app.get('/health', (rq, rs) => rs.send('ok'));
@@ -64,7 +52,6 @@ const adm = (rq, rs, n) => rq.u.role === 'admin' ? n() : err(rs, 403, 'Só admin
 const active = (rq, rs) => rq.u.status === 'ativo' || (err(rs, 403, 'Estás castigado: não podes enviar.'), false);
 
 app.post('/api/register', wrap(async (rq, rs) => {
-  if ((await appSet('reg_open')) === '0') return err(rs, 403, 'As inscrições estão fechadas de momento.');
   const b = rq.body, un = String(b.username || '').trim().toLowerCase();
   if (!/^[a-z0-9_.]{3,20}$/.test(un) || String(b.password || '').length < 6 || !String(b.name || '').trim()) return err(rs, 400, 'Preenche o nome, o utilizador (3 a 20 letras/números) e a palavra-passe (6+).');
   if ((await q('SELECT 1 FROM users WHERE lower(username)=$1', [un])).length) return err(rs, 409, 'Esse utilizador já existe.');
@@ -78,7 +65,7 @@ const same = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(Strin
 const tooMany = ip => { const t = tries.get(ip); return !!t && t.n >= 5 && Date.now() - t.t < 9e5; };
 const failed = ip => { const t = tries.get(ip); if (!t || Date.now() - t.t > 9e5) tries.set(ip, { n: 1, t: Date.now() }); else t.n++; };
 app.post('/api/register-direcao', wrap(async (rq, rs) => {
-  const code = (await appSet('dir_code')) || process.env.DIRECAO_CODE; if (!code) return err(rs, 503, 'O registo da direção ainda não está ativo.');
+  const code = process.env.DIRECAO_CODE; if (!code) return err(rs, 503, 'O registo da direção ainda não está ativo.');
   if (tooMany(rq.ip)) return err(rs, 429, 'Demasiadas tentativas. Tenta daqui a 15 minutos.');
   const b = rq.body || {}; if (!same(b.code || '', code)) { failed(rq.ip); return err(rs, 403, 'Código da direção inválido.'); }
   const un = String(b.username || '').trim().toLowerCase(), cargo = String(b.cargo || '').trim().slice(0, 40);
@@ -100,13 +87,13 @@ app.put('/api/me', auth, wrap(async (rq, rs) => {
     [u.id, String(b.name || u.name).trim().slice(0, 60) || u.name, String(b.bio || '').slice(0, 200), +b.classe || u.classe, String(b.sala || '').slice(0, 10), b.curso || u.curso, b.genero === 'F' ? 'F' : 'M', Array.isArray(b.estados) ? b.estados.slice(0, 8) : u.estados, /^data:image\//.test(b.foto || '') ? b.foto : null]);
   io.emit('refresh'); rs.json({ me: me(n) });
 }));
-app.get('/api/users', auth, wrap(async (rq, rs) => rs.json(await q(`SELECT u.id,u.name,u.genero,(CASE WHEN u.role='direcao' THEN 0 ELSE u.classe END) classe,u.sala,(CASE WHEN u.role='direcao' THEN 'Direção IMTELC' ELSE u.curso END) curso,u.estados,u.bio,(CASE WHEN u.id=$1 OR NOT EXISTS(SELECT 1 FROM blocks bk WHERE bk.user_id=u.id AND bk.blocked_id=$1) AND (COALESCE(us.data->>'photo','todos')='todos' OR (us.data->>'photo'='amigos' AND EXISTS(SELECT 1 FROM friendships f WHERE f.accepted AND ((f.a=$1 AND f.b=u.id) OR (f.b=$1 AND f.a=u.id))))) THEN u.foto END) foto,u.role,u.status,(lower(u.name)=$2 AND u.role='admin') owner,
+app.get('/api/users', auth, wrap(async (rq, rs) => rs.json(await q(`SELECT u.id,u.name,u.genero,(CASE WHEN u.role='direcao' THEN 0 ELSE u.classe END) classe,u.sala,(CASE WHEN u.role='direcao' THEN 'Direção IMTELC' ELSE u.curso END) curso,u.estados,u.bio,u.foto,u.role,u.status,(lower(u.name)=$2 AND u.role='admin') owner,
  (SELECT count(*)::int FROM likes l WHERE l.to_id=u.id) likes,EXISTS(SELECT 1 FROM likes l WHERE l.to_id=u.id AND l.from_id=$1) liked,
  (SELECT text FROM statuses s WHERE s.user_id=u.id AND s.kind='txt' AND s.expires_at>now() ORDER BY id DESC LIMIT 1) estado,
  CASE WHEN EXISTS(SELECT 1 FROM friendships f WHERE f.accepted AND ((f.a=$1 AND f.b=u.id) OR (f.b=$1 AND f.a=u.id))) THEN 'amigos'
  WHEN EXISTS(SELECT 1 FROM friendships f WHERE NOT f.accepted AND f.a=$1 AND f.b=u.id) THEN 'enviado'
  WHEN EXISTS(SELECT 1 FROM friendships f WHERE NOT f.accepted AND f.b=$1 AND f.a=u.id) THEN 'recebido' END rel
- FROM users u LEFT JOIN user_settings us ON us.user_id=u.id WHERE u.status NOT IN ('suspenso','banido') ORDER BY u.name`, [rq.u.id, OWNER]))));
+ FROM users u WHERE u.status NOT IN ('suspenso','banido') ORDER BY u.name`, [rq.u.id, OWNER]))));
 app.post('/api/friend/:id', auth, wrap(async (rq, rs) => {
   const a = rq.u.id, b = +rq.params.id; if (a === b) return err(rs, 400, 'Inválido.');
   const r = await q('UPDATE friendships SET accepted=true WHERE a=$2 AND b=$1 AND NOT accepted RETURNING 1', [a, b]);
@@ -126,77 +113,13 @@ app.post('/api/push/subscribe', auth, wrap(async (rq, rs) => {
   await q('INSERT INTO push_subs(user_id,endpoint,p256dh,auth) VALUES($1,$2,$3,$4) ON CONFLICT(endpoint) DO UPDATE SET user_id=excluded.user_id,p256dh=excluded.p256dh,auth=excluded.auth', [rq.u.id, x.endpoint, k.p256dh, k.auth]); rs.json({ ok: 1 });
 }));
 app.post('/api/push/unsubscribe', auth, wrap(async (rq, rs) => { await q('DELETE FROM push_subs WHERE endpoint=$1 AND user_id=$2', [String((rq.body || {}).endpoint || ''), rq.u.id]); rs.json({ ok: 1 }); }));
-// ---- Vistos (✓ enviada, ✓✓ entregue, ✓✓ azul lida) e reações ----
-app.post('/api/dm/read/:peer', auth, wrap(async (rq, rs) => {
-  const p = +rq.params.peer; if (!(p > 0)) return err(rs, 400, 'Inválido.');
-  const [rr] = await q("SELECT data->>'receipts' r FROM user_settings WHERE user_id=$1", [rq.u.id]);
-  if (rr && rr.r === 'false') { await q('UPDATE dms SET delivered_at=COALESCE(delivered_at,now()) WHERE to_id=$1 AND from_id=$2 AND delivered_at IS NULL', [rq.u.id, p]); return rs.json({ ok: 1, n: 0 }); }
-  const r = await q('UPDATE dms SET read_at=now(),delivered_at=COALESCE(delivered_at,now()) WHERE to_id=$1 AND from_id=$2 AND read_at IS NULL RETURNING id', [rq.u.id, p]);
-  if (r.length) io.to('u' + p).emit('dmread', { by: rq.u.id, ids: r.map(x => x.id) }); rs.json({ ok: 1, n: r.length });
-}));
-const RX_OK = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
-async function rxTarget(u, kind, id) {
-  if (kind === 'msg') return (await q('SELECT 1 FROM messages WHERE id=$1', [id])).length ? {} : null;
-  if (kind === 'dm') { const [d] = await q('SELECT from_id,to_id FROM dms WHERE id=$1 AND (from_id=$2 OR to_id=$2)', [id, u.id]); return d ? { ids: [d.from_id, d.to_id] } : null; }
-  if (kind === 'grp') { const [m] = await q('SELECT m.group_id FROM group_msgs m JOIN group_members x ON x.group_id=m.group_id AND x.user_id=$2 WHERE m.id=$1', [id, u.id]); return m ? { grp: m.group_id } : null; }
-  if (kind === 'status') { const [t] = await q('SELECT user_id FROM statuses WHERE id=$1 AND expires_at>now()', [id]); return t ? { owner: t.user_id } : null; }
-  return null;
-}
-app.post('/api/react', auth, wrap(async (rq, rs) => {
-  if (!active(rq, rs)) return; const { kind, id, emoji } = rq.body || {}, t = +id;
-  if (!['msg', 'dm', 'grp', 'status'].includes(kind) || !(t > 0) || !RX_OK.includes(emoji)) return err(rs, 400, 'Reação inválida.');
-  const a = await rxTarget(rq.u, kind, t); if (!a) return err(rs, 404, 'Não encontrado.');
-  const ex = await q('SELECT emoji FROM reactions WHERE kind=$1 AND target_id=$2 AND user_id=$3', [kind, t, rq.u.id]); let added = false;
-  if (ex.length && ex[0].emoji === emoji) await q('DELETE FROM reactions WHERE kind=$1 AND target_id=$2 AND user_id=$3', [kind, t, rq.u.id]);
-  else { await q('INSERT INTO reactions(kind,target_id,user_id,emoji) VALUES($1,$2,$3,$4) ON CONFLICT(kind,target_id,user_id) DO UPDATE SET emoji=excluded.emoji,created_at=now()', [kind, t, rq.u.id, emoji]); added = true; }
-  const items = await q('SELECT user_id,emoji FROM reactions WHERE kind=$1 AND target_id=$2 ORDER BY id', [kind, t]), p = { kind, id: t, items };
-  if (kind === 'msg') io.emit('react', p); else if (kind === 'grp') io.to('grp' + a.grp).emit('react', p); else if (kind === 'dm') io.to('u' + a.ids[0]).to('u' + a.ids[1]).emit('react', p);
-  else { io.to('u' + a.owner).emit('react', p); if (a.owner !== rq.u.id) io.to('u' + rq.u.id).emit('react', { kind, id: t, items: items.filter(x => x.user_id === rq.u.id) }); }
-  if (added && kind === 'dm') push([a.ids.find(x => x !== rq.u.id)].filter(Boolean), { title: rq.u.name, body: 'reagiu ' + emoji + ' à tua mensagem', tag: 'rx' + t });
-  if (added && kind === 'status' && a.owner !== rq.u.id) push([a.owner], { title: rq.u.name, body: 'reagiu ' + emoji + ' ao teu estado', tag: 'rxs' + t });
-  rs.json({ ok: 1, items: kind === 'status' && a.owner !== rq.u.id ? items.filter(x => x.user_id === rq.u.id) : items });
-}));
-app.get('/api/reactions', auth, wrap(async (rq, rs) => {
-  const kind = String(rq.query.kind || ''), ids = String(rq.query.ids || '').split(',').map(Number).filter(n => n > 0).slice(0, 600); if (!ids.length) return rs.json([]);
-  const sel = 'SELECT r.target_id AS id,r.user_id,r.emoji FROM reactions r', ord = ' ORDER BY r.id'; let rows;
-  if (kind === 'msg') rows = await q(sel + " WHERE r.kind='msg' AND r.target_id=ANY($1::bigint[])" + ord, [ids]);
-  else if (kind === 'dm') rows = await q(sel + " JOIN dms d ON d.id=r.target_id WHERE r.kind='dm' AND r.target_id=ANY($1::bigint[]) AND (d.from_id=$2 OR d.to_id=$2)" + ord, [ids, rq.u.id]);
-  else if (kind === 'grp') rows = await q(sel + " JOIN group_msgs m ON m.id=r.target_id JOIN group_members x ON x.group_id=m.group_id AND x.user_id=$2 WHERE r.kind='grp' AND r.target_id=ANY($1::bigint[])" + ord, [ids, rq.u.id]);
-  else if (kind === 'status') rows = await q(sel + " JOIN statuses s ON s.id=r.target_id WHERE r.kind='status' AND r.target_id=ANY($1::bigint[]) AND (s.user_id=$2 OR r.user_id=$2)" + ord, [ids, rq.u.id]);
-  else return err(rs, 400, 'Tipo inválido.');
-  rs.json(rows);
-}));
-// ---- Menções (@nome; @todos só para administradores) ----
-async function mentionIds(body, sender, ids) {
-  if (!body || !body.includes('@') || !ids.length) return [];
-  const bd = body.toLowerCase(), okEnd = i => !/[\p{L}\d]/u.test(bd[i] || ' ');
-  const hit = name => { const t = '@' + name.toLowerCase(); let i = bd.indexOf(t); while (i >= 0) { if ((i === 0 || /\s/.test(bd[i - 1])) && okEnd(i + t.length)) return true; i = bd.indexOf(t, i + 1); } return false; };
-  if (sender.role === 'admin' && hit('todos')) return ids;
-  return (await q('SELECT id,name FROM users WHERE id=ANY($1::int[])', [ids])).filter(u => hit(u.name)).map(u => u.id);
-}
-async function notifyGroup(m, u, b) { try {
-  const mem = (await q('SELECT user_id FROM group_members WHERE group_id=$1 AND user_id<>$2', [m.group_id, u.id])).map(x => x.user_id), mn = await mentionIds(b, u, mem);
-  push(mem.filter(x => !mn.includes(x)), { title: u.name + ' (grupo)', body: preview(b), tag: 'g' + m.group_id });
-  push(mn, { title: u.name + ' mencionou-te', body: preview(b), tag: 'mn' + m.id });
-} catch (e) { console.error(e.message); } }
-async function notifyChat(m, u, b) { try {
-  const all = (await q(`SELECT id FROM users WHERE id<>$1 AND status NOT IN ('suspenso','banido')`, [u.id])).map(x => x.id), mn = await mentionIds(b, u, all);
-  const subs = (await q('SELECT DISTINCT user_id FROM push_subs WHERE user_id<>$1', [u.id])).map(x => x.user_id);
-  push(subs.filter(x => !mn.includes(x)), { title: 'Chat geral · ' + u.name, body: preview(b), tag: 'chat' });
-  push(mn, { title: u.name + ' mencionou-te no chat geral', body: preview(b), tag: 'mn' + m.id });
-} catch (e) { console.error(e.message); } }
-app.get('/api/online', auth, wrap(async (rq, rs) => { const hid = new Set((await q("SELECT user_id FROM user_settings WHERE data->>'online'='false'")).map(x => x.user_id)); rs.json([...new Set([...io.sockets.sockets.values()].map(x => x.u.id))].filter(i => !hid.has(i) || i === rq.u.id)); }));
 // ---- Mensagens ----
 const rid = v => Number.isInteger(+v) && +v > 0 ? +v : null, special = b => /^(🎤audio:|::stk:)/.test(b), canEdit = (rq, rs) => { if (!active(rq, rs)) return null; const b = String(rq.body.body || '').trim().slice(0, 300); if (!b || special(b)) { err(rs, 400, 'Texto inválido.'); return null; } return b; };
 app.get('/api/messages', auth, wrap(async (rq, rs) => rs.json((await q('SELECT m.id,m.user_id,u.name,m.body,m.created_at,m.reply_to,m.edited,m.fwd FROM messages m JOIN users u ON u.id=m.user_id ORDER BY m.id DESC LIMIT 150')).reverse())));
-app.get('/api/dms', auth, wrap(async (rq, rs) => rs.json((await q('SELECT id,from_id,to_id,body,created_at,reply_to,edited,fwd,delivered_at,read_at FROM dms WHERE from_id=$1 OR to_id=$1 ORDER BY id DESC LIMIT 500', [rq.u.id])).reverse())));
+app.get('/api/dms', auth, wrap(async (rq, rs) => rs.json((await q('SELECT id,from_id,to_id,body,created_at,reply_to,edited,fwd FROM dms WHERE from_id=$1 OR to_id=$1 ORDER BY id DESC LIMIT 500', [rq.u.id])).reverse())));
 app.post('/api/dm/:id', auth, wrap(async (rq, rs) => {
   if (!active(rq, rs)) return; const b = String(rq.body.body || '').trim().slice(0, 300), to = +rq.params.id; if (!b) return err(rs, 400, 'Mensagem vazia.');
-  if ((await q('SELECT 1 FROM blocks WHERE (user_id=$1 AND blocked_id=$2) OR (user_id=$2 AND blocked_id=$1)', [rq.u.id, to])).length) return err(rs, 403, 'Não podes enviar mensagens a este contacto.');
-  const [pr] = await q("SELECT data->>'dm_from' f FROM user_settings WHERE user_id=$1", [to]);
-  if (pr && pr.f === 'amigos' && !['admin', 'direcao', 'mod'].includes(rq.u.role) && !(await q('SELECT 1 FROM friendships WHERE accepted AND ((a=$1 AND b=$2) OR (a=$2 AND b=$1))', [rq.u.id, to])).length) return err(rs, 403, 'Esta pessoa só recebe mensagens de amigos.');
-  const on = (await io.in('u' + to).fetchSockets()).length > 0;
-  const [d] = await q('INSERT INTO dms(from_id,to_id,body,reply_to,fwd,delivered_at) VALUES($1,$2,$3,$4,$5,CASE WHEN $6::boolean THEN now() END) RETURNING *', [rq.u.id, to, b, rid(rq.body.reply_to), !!rq.body.fwd, on]); io.to('u' + to).to('u' + rq.u.id).emit('dm', d); push([to], { title: rq.u.name, body: preview(b), tag: 'dm' + rq.u.id }); rs.json(d);
+  const [d] = await q('INSERT INTO dms(from_id,to_id,body,reply_to,fwd) VALUES($1,$2,$3,$4,$5) RETURNING *', [rq.u.id, to, b, rid(rq.body.reply_to), !!rq.body.fwd]); io.to('u' + to).to('u' + rq.u.id).emit('dm', d); push([to], { title: rq.u.name, body: preview(b), tag: 'dm' + rq.u.id }); rs.json(d);
 }));
 app.delete('/api/dm/:id', auth, wrap(async (rq, rs) => {
   const r = await q('DELETE FROM dms WHERE id=$1 AND from_id=$2 RETURNING *', [rq.params.id, rq.u.id]); if (!r.length) return err(rs, 404, 'Não encontrada.');
@@ -228,7 +151,7 @@ app.get('/api/audio/:id', auth, wrap(async (rq, rs) => {
 // ---- Estados (foto ou texto, 24 h) ----
 const img = (tb, c = 'image') => wrap(async (rq, rs) => { const [r] = await q(`SELECT ${c} AS image FROM ${tb} WHERE id=$1`, [rq.params.id]), m = r && /^data:(image\/\w+);base64,(.+)$/.exec(r.image || ''); if (!m) return rs.status(404).end(); rs.type(m[1]).set('Cache-Control', 'private, max-age=86400').send(Buffer.from(m[2], 'base64')); });
 app.get('/api/statuses/:id/img', auth, img('statuses')); app.get('/api/events/:id/img', auth, img('events'));
-app.get('/api/statuses', auth, wrap(async (rq, rs) => rs.json(await q(`SELECT s.id,s.user_id,s.kind,s.text,s.bg,s.created_at,(SELECT count(*)::int FROM status_views v WHERE v.status_id=s.id) views,EXISTS(SELECT 1 FROM status_views v WHERE v.status_id=s.id AND v.user_id=$1) seen FROM statuses s LEFT JOIN user_settings us ON us.user_id=s.user_id WHERE s.expires_at>now() AND (s.user_id=$1 OR (NOT EXISTS(SELECT 1 FROM blocks bk WHERE (bk.user_id=s.user_id AND bk.blocked_id=$1) OR (bk.user_id=$1 AND bk.blocked_id=s.user_id)) AND (COALESCE(us.data->>'status','todos')='todos' OR (us.data->>'status'='amigos' AND EXISTS(SELECT 1 FROM friendships f WHERE f.accepted AND ((f.a=$1 AND f.b=s.user_id) OR (f.b=$1 AND f.a=s.user_id))))))) ORDER BY s.id`, [rq.u.id]))));
+app.get('/api/statuses', auth, wrap(async (rq, rs) => rs.json(await q(`SELECT s.id,s.user_id,s.kind,s.text,s.bg,s.created_at,(SELECT count(*)::int FROM status_views v WHERE v.status_id=s.id) views,EXISTS(SELECT 1 FROM status_views v WHERE v.status_id=s.id AND v.user_id=$1) seen FROM statuses s WHERE s.expires_at>now() ORDER BY s.id`, [rq.u.id]))));
 app.get('/api/statuses/:id/views', auth, wrap(async (rq, rs) => rs.json(await q(`SELECT u.id,u.name,u.foto FROM status_views v JOIN users u ON u.id=v.user_id JOIN statuses s ON s.id=v.status_id WHERE v.status_id=$1 AND s.user_id=$2 ORDER BY u.name`, [rq.params.id, rq.u.id]))));
 app.post('/api/statuses', auth, wrap(async (rq, rs) => {
   const b = rq.body, k = b.kind === 'foto' ? 'foto' : 'txt', t = String(b.text || '').trim().slice(0, 120);
@@ -257,7 +180,7 @@ app.post('/api/groups', auth, wrap(async (rq, rs) => {
 app.get('/api/groups/:id', auth, wrap(async (rq, rs) => {
   const m = await myGm(rq, rs); if (!m) return;
   const [g] = await q(`SELECT id,name,description,kind,created_at,owner_id,(photo IS NOT NULL AND photo<>'') has_photo FROM groups WHERE id=$1`, [rq.params.id]); if (!g) return err(rs, 404, 'Grupo não encontrado.');
-  g.members = await q(`SELECT u.id,u.name,(CASE WHEN u.id=$2 OR (NOT EXISTS(SELECT 1 FROM blocks bk WHERE bk.user_id=u.id AND bk.blocked_id=$2) AND COALESCE((SELECT data->>'photo' FROM user_settings WHERE user_id=u.id),'todos')='todos') THEN u.foto END) foto,u.classe,x.role FROM group_members x JOIN users u ON u.id=x.user_id WHERE x.group_id=$1 ORDER BY (x.role='admin') DESC,x.joined_at`, [rq.params.id, rq.u.id]); g.myrole = m.role; rs.json(g);
+  g.members = await q(`SELECT u.id,u.name,u.foto,u.classe,x.role FROM group_members x JOIN users u ON u.id=x.user_id WHERE x.group_id=$1 ORDER BY (x.role='admin') DESC,x.joined_at`, [rq.params.id]); g.myrole = m.role; rs.json(g);
 }));
 app.get('/api/groups/:id/img', auth, img('groups', 'photo'));
 app.put('/api/groups/:id', auth, wrap(async (rq, rs) => {
@@ -286,7 +209,7 @@ app.post('/api/groups/:id/members/:uid/role', auth, wrap(async (rq, rs) => {
 app.get('/api/groups/:id/messages', auth, wrap(async (rq, rs) => { if (await myGm(rq, rs)) rs.json((await q('SELECT m.id,m.group_id,m.user_id,u.name,m.body,m.created_at,m.reply_to,m.edited,m.fwd FROM group_msgs m JOIN users u ON u.id=m.user_id WHERE m.group_id=$1 ORDER BY m.id DESC LIMIT 150', [rq.params.id])).reverse()); }));
 app.post('/api/groups/:id/messages', auth, wrap(async (rq, rs) => {
   if (!active(rq, rs) || !(await myGm(rq, rs))) return; const b = String(rq.body.body || '').trim().slice(0, 300); if (!b) return err(rs, 400, 'Mensagem vazia.');
-  const [m] = await q('INSERT INTO group_msgs(group_id,user_id,body,reply_to,fwd) VALUES($1,$2,$3,$4,$5) RETURNING *', [rq.params.id, rq.u.id, b, rid(rq.body.reply_to), !!rq.body.fwd]); io.to('grp' + m.group_id).emit('gmsg', { ...m, name: rq.u.name }); notifyGroup(m, rq.u, b); rs.json({ ok: 1 });
+  const [m] = await q('INSERT INTO group_msgs(group_id,user_id,body,reply_to,fwd) VALUES($1,$2,$3,$4,$5) RETURNING *', [rq.params.id, rq.u.id, b, rid(rq.body.reply_to), !!rq.body.fwd]); io.to('grp' + m.group_id).emit('gmsg', { ...m, name: rq.u.name }); q('SELECT user_id FROM group_members WHERE group_id=$1 AND user_id<>$2', [m.group_id, rq.u.id]).then(r => push(r.map(x => x.user_id), { title: rq.u.name + ' (grupo)', body: preview(b), tag: 'g' + m.group_id })).catch(console.error); rs.json({ ok: 1 });
 }));
 app.put('/api/groups/:gid/messages/:id', auth, wrap(async (rq, rs) => {
   const b = canEdit(rq, rs); if (b === null) return; const r = await q(`UPDATE group_msgs SET body=$4,edited=true WHERE id=$1 AND group_id=$2 AND user_id=$3 AND body !~ '^(🎤audio:|::stk:)' RETURNING id,group_id,body,edited`, [rq.params.id, rq.params.gid, rq.u.id, b]);
@@ -352,90 +275,28 @@ app.delete('/api/staff/posts/:id', auth, staff, wrap(async (rq, rs) => {
   const r = await q(`DELETE FROM events WHERE id=$1 AND kind IN ('comunicado','atividade') AND ($2 OR user_id=$3) RETURNING id`, [rq.params.id, rq.u.role === 'admin', rq.u.id]);
   if (!r.length) return err(rs, 404, 'Não encontrada ou não és o autor.'); io.emit('refresh'); rs.json({ ok: 1 });
 }));
-// ---- Configurações, privacidade, bloqueios, denúncias ----
-const SET_DEF = { receipts: true, online: true, photo: 'todos', status: 'todos', dm_from: 'todos', n_dm: true, n_grp: true, n_chat: true, n_mn: true, n_rx: true, n_fr: true, n_staff: true, ttl: 0 };
-const SET_OK = { photo: ['todos', 'amigos', 'ninguem'], status: ['todos', 'amigos', 'ninguem'], dm_from: ['todos', 'amigos'], ttl: [0, 300, 3600, 86400, 604800] };
-const getSettings = async uid => ({ ...SET_DEF, ...(((await q('SELECT data FROM user_settings WHERE user_id=$1', [uid]))[0] || {}).data || {}) });
-app.get('/api/settings', auth, wrap(async (rq, rs) => rs.json(await getSettings(rq.u.id))));
-app.put('/api/settings', auth, wrap(async (rq, rs) => {
-  const b = rq.body || {}, out = {};
-  for (const k of Object.keys(SET_DEF)) {
-    if (!(k in b)) continue; const v = b[k];
-    if (typeof SET_DEF[k] === 'boolean') { if (typeof v !== 'boolean') return err(rs, 400, 'Valor inválido.'); out[k] = v; }
-    else if (SET_OK[k] && SET_OK[k].includes(v)) out[k] = v; else return err(rs, 400, 'Valor inválido.');
-  }
-  if (Object.keys(out).length) await q('INSERT INTO user_settings(user_id,data) VALUES($1,$2::jsonb) ON CONFLICT(user_id) DO UPDATE SET data=user_settings.data||$2::jsonb', [rq.u.id, JSON.stringify(out)]);
-  if (['photo', 'status', 'online', 'dm_from'].some(k => k in out)) io.emit('refresh');
-  rs.json(await getSettings(rq.u.id));
-}));
-app.get('/api/blocks', auth, wrap(async (rq, rs) => rs.json(await q('SELECT u.id,u.name,u.foto FROM blocks b JOIN users u ON u.id=b.blocked_id WHERE b.user_id=$1 ORDER BY u.name', [rq.u.id]))));
-app.post('/api/block/:id', auth, wrap(async (rq, rs) => { const t = +rq.params.id; if (!(t > 0) || t === rq.u.id) return err(rs, 400, 'Inválido.'); await q('INSERT INTO blocks(user_id,blocked_id) VALUES($1,$2) ON CONFLICT DO NOTHING', [rq.u.id, t]); io.emit('refresh'); rs.json({ ok: 1 }); }));
-app.delete('/api/block/:id', auth, wrap(async (rq, rs) => { await q('DELETE FROM blocks WHERE user_id=$1 AND blocked_id=$2', [rq.u.id, +rq.params.id]); io.emit('refresh'); rs.json({ ok: 1 }); }));
-app.put('/api/password', auth, wrap(async (rq, rs) => {
-  const b = rq.body || {}; if (String(b.new || '').length < 6) return err(rs, 400, 'A nova palavra-passe deve ter 6 ou mais caracteres.');
-  if (!(await bcrypt.compare(String(b.old || ''), rq.u.pass_hash))) return err(rs, 403, 'A palavra-passe atual está errada.');
-  await q('UPDATE users SET pass_hash=$2 WHERE id=$1', [rq.u.id, await bcrypt.hash(String(b.new), 10)]); rs.json({ ok: 1 });
-}));
-app.delete('/api/me', auth, wrap(async (rq, rs) => {
-  if (isOwner(rq.u)) return err(rs, 403, 'O fundador não pode apagar a conta aqui.');
-  if (!(await bcrypt.compare(String((rq.body || {}).password || ''), rq.u.pass_hash))) return err(rs, 403, 'Palavra-passe errada.');
-  const id = rq.u.id; await q('DELETE FROM users WHERE id=$1', [id]);
-  for (const sql of ['DELETE FROM push_subs WHERE user_id=$1', 'DELETE FROM user_settings WHERE user_id=$1', 'DELETE FROM blocks WHERE user_id=$1 OR blocked_id=$1']) await q(sql, [id]).catch(() => {});
-  io.to('u' + id).emit('kick'); io.emit('refresh'); rs.json({ ok: 1 });
-}));
-app.post('/api/report', auth, wrap(async (rq, rs) => {
-  const b = rq.body || {}, t = +b.target_id, reason = String(b.reason || '').slice(0, 60); if (!(t > 0) || t === rq.u.id) return err(rs, 400, 'Inválido.'); if (!reason) return err(rs, 400, 'Escolhe um motivo.');
-  await q('INSERT INTO reports(reporter_id,target_id,msg_kind,msg_id,snippet,reason) VALUES($1,$2,$3,$4,$5,$6)', [rq.u.id, t, String(b.kind || '').slice(0, 10) || null, +b.msg_id > 0 ? +b.msg_id : null, String(b.snippet || '').slice(0, 200), reason]); rs.json({ ok: 1 });
-}));
-// ---- Painel de administração: resumo, registo, denúncias, ajustes ----
-const logAdmin = (admin, target, action, detail) => q('INSERT INTO admin_log(admin_id,target_id,action,detail) VALUES($1,$2,$3,$4)', [admin, target || null, action, String(detail || '').slice(0, 120)]).catch(console.error);
-app.get('/api/admin/overview', auth, adm, wrap(async (rq, rs) => {
-  const one = async (sql) => { try { return (await q(sql))[0]; } catch (e) { return null; } };
-  const [roles, status, classes, today, nw] = await Promise.all([
-    q('SELECT role,count(*)::int n FROM users GROUP BY role'), q('SELECT status,count(*)::int n FROM users GROUP BY status'),
-    q(`SELECT classe,count(*)::int n FROM users WHERE role IN ('aluno','mod') GROUP BY classe ORDER BY classe`),
-    one(`SELECT (SELECT count(*)::int FROM messages WHERE created_at>=date_trunc('day',now())) chat,(SELECT count(*)::int FROM dms WHERE created_at>=date_trunc('day',now())) dms,(SELECT count(*)::int FROM group_msgs WHERE created_at>=date_trunc('day',now())) grp,(SELECT count(*)::int FROM statuses) statuses,(SELECT count(*)::int FROM groups) groups,(SELECT count(*)::int FROM events) events,(SELECT count(*)::int FROM reports WHERE status='aberta') reports,(SELECT count(*)::int FROM push_subs) push`),
-    one(`SELECT count(*)::int n FROM users WHERE created_at>now()-interval '7 days'`)]);
-  rs.json({ roles, status, classes, today, new7: nw ? nw.n : null, online: new Set([...io.sockets.sockets.values()].map(x => x.u.id)).size });
-}));
-app.get('/api/admin/log', auth, adm, wrap(async (rq, rs) => rs.json(await q('SELECT l.id,l.action,l.detail,l.created_at,a.name admin,t.name target FROM admin_log l LEFT JOIN users a ON a.id=l.admin_id LEFT JOIN users t ON t.id=l.target_id ORDER BY l.id DESC LIMIT 200'))));
-app.get('/api/admin/reports', auth, adm, wrap(async (rq, rs) => rs.json(await q(`SELECT r.id,r.reason,r.snippet,r.msg_kind,r.status,r.created_at,r.target_id,rp.name reporter,t.name target FROM reports r LEFT JOIN users rp ON rp.id=r.reporter_id LEFT JOIN users t ON t.id=r.target_id ORDER BY (r.status='aberta') DESC,r.id DESC LIMIT 200`))));
-app.post('/api/admin/reports/:id/close', auth, adm, wrap(async (rq, rs) => { await q(`UPDATE reports SET status='resolvida',closed_by=$2,closed_at=now() WHERE id=$1`, [rq.params.id, rq.u.id]); logAdmin(rq.u.id, null, 'fechar denúncia', '#' + rq.params.id); rs.json({ ok: 1 }); }));
-app.get('/api/admin/appsettings', auth, adm, wrap(async (rq, rs) => { const c = await appSet('dir_code'); rs.json({ reg_open: (await appSet('reg_open')) !== '0', dir_code: c || process.env.DIRECAO_CODE || '' }); }));
-app.put('/api/admin/appsettings', auth, adm, wrap(async (rq, rs) => {
-  const b = rq.body || {};
-  if ('reg_open' in b) { await q(`INSERT INTO app_settings(key,value) VALUES('reg_open',$1) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, [b.reg_open ? '1' : '0']); logAdmin(rq.u.id, null, b.reg_open ? 'abrir inscrições' : 'fechar inscrições', ''); }
-  if ('dir_code' in b) { const c = String(b.dir_code || '').trim(); if (c.length < 6) return err(rs, 400, 'O código deve ter 6 ou mais caracteres.'); await q(`INSERT INTO app_settings(key,value) VALUES('dir_code',$1) ON CONFLICT(key) DO UPDATE SET value=excluded.value`, [c]); logAdmin(rq.u.id, null, 'alterar código da direção', ''); }
-  rs.json({ ok: 1 });
-}));
-app.post('/api/admin/:id/reset-password', auth, adm, wrap(async (rq, rs) => {
-  const id = +rq.params.id, [t] = await q('SELECT * FROM users WHERE id=$1', [id]); if (!t) return err(rs, 404, 'Não existe.');
-  if (t.id === rq.u.id || (t.role === 'admin' && !isOwner(rq.u))) return err(rs, 403, 'Sem permissão.');
-  const pw = crypto.randomBytes(5).toString('hex'); await q('UPDATE users SET pass_hash=$2 WHERE id=$1', [id, await bcrypt.hash(pw, 10)]); logAdmin(rq.u.id, id, 'repor palavra-passe', t.name); rs.json({ ok: 1, password: pw });
-}));
 // ---- Administração (o fundador promove, bane e remove) ----
-app.get('/api/admin/users', auth, adm, wrap(async (rq, rs) => rs.json(await q('SELECT id,username,name,classe,sala,curso,genero,role,status,avisos FROM users ORDER BY id'))));
+app.get('/api/admin/users', auth, adm, wrap(async (rq, rs) => rs.json(await q('SELECT id,username,name,classe,role,status,avisos FROM users ORDER BY id'))));
 app.post('/api/admin/:id/:a', auth, adm, wrap(async (rq, rs) => {
   const id = +rq.params.id, a = rq.params.a, [t] = await q('SELECT * FROM users WHERE id=$1', [id]);
   if (!t) return err(rs, 404, 'Não existe.'); if (t.id === rq.u.id || (t.role === 'admin' && !(isOwner(rq.u) && !isOwner(t)))) return err(rs, 403, 'Só o fundador altera outros administradores.');
   if (['promover', 'rebaixar', 'banir', 'remover', 'tornaradmin', 'tirar'].includes(a) && !isOwner(rq.u)) return err(rs, 403, 'Só o fundador pode fazer isto.');
   const S = { avisar: `avisos=avisos+1,status=CASE WHEN avisos+1>=3 THEN 'castigado' ELSE status END`, castigar: `status='castigado'`, suspender: `status='suspenso'`, reativar: `status='ativo',avisos=0`, banir: `status='banido'`, promover: `role='mod'`, rebaixar: `role='aluno'`, tornaradmin: `role='admin'`, tirar: `role='aluno'` };
   if (a === 'remover') await q('DELETE FROM users WHERE id=$1', [id]); else if (S[a]) await q(`UPDATE users SET ${S[a]} WHERE id=$1`, [id]); else return err(rs, 400, 'Ação inválida.');
-  if (['suspender', 'banir', 'remover'].includes(a)) io.to('u' + id).emit('kick'); if (a === 'castigar') io.to('u' + id).emit('blocked'); logAdmin(rq.u.id, id, a, t.name); io.emit('refresh'); rs.json({ ok: 1 });
+  if (['suspender', 'banir', 'remover'].includes(a)) io.to('u' + id).emit('kick'); if (a === 'castigar') io.to('u' + id).emit('blocked'); io.emit('refresh'); rs.json({ ok: 1 });
 }));
 // ---- Tempo real ----
 const online = () => io.emit('online', new Set([...io.sockets.sockets.values()].map(s => s.u.id)).size);
 io.use(async (s, n) => { try { const { id } = jwt.verify(s.handshake.auth.token, SECRET); const [u] = await q('SELECT * FROM users WHERE id=$1', [id]); if (!u || ['suspenso', 'banido'].includes(u.status)) throw 0; s.u = u; n(); } catch { n(new Error('auth')); } });
 io.on('connection', async s => {
   s.join('u' + s.u.id); (await q('SELECT group_id g FROM group_members WHERE user_id=$1', [s.u.id])).forEach(r => s.join('grp' + r.g)); online();
-  q('UPDATE dms SET delivered_at=now() WHERE to_id=$1 AND delivered_at IS NULL RETURNING id,from_id', [s.u.id]).then(r => { const by = {}; r.forEach(x => (by[x.from_id] = by[x.from_id] || []).push(x.id)); Object.entries(by).forEach(([f, ids]) => io.to('u' + f).emit('dmdelivered', { to: s.u.id, ids })); }).catch(console.error);
   let last = 0; s.on('msg', async x => { try { if (Date.now() - last < 600) return; last = Date.now(); const [u] = await q('SELECT status FROM users WHERE id=$1', [s.u.id]); if (u.status !== 'ativo') return s.emit('blocked'); const o = x && typeof x === 'object' ? x : { body: x }, b = String(o.body || '').trim().slice(0, 300); if (!b) return;
-    const [m] = await q('INSERT INTO messages(user_id,body,reply_to,fwd) VALUES($1,$2,$3,$4) RETURNING id,user_id,body,created_at,reply_to,edited,fwd', [s.u.id, b, rid(o.reply_to), !!o.fwd]); io.emit('msg', { ...m, name: s.u.name }); notifyChat(m, s.u, b); } catch (e) { console.error(e); } });
+    const [m] = await q('INSERT INTO messages(user_id,body,reply_to,fwd) VALUES($1,$2,$3,$4) RETURNING id,user_id,body,created_at,reply_to,edited,fwd', [s.u.id, b, rid(o.reply_to), !!o.fwd]); io.emit('msg', { ...m, name: s.u.name }); q('SELECT DISTINCT user_id FROM push_subs WHERE user_id<>$1', [s.u.id]).then(r => push(r.map(x => x.user_id), { title: 'Chat geral · ' + s.u.name, body: preview(b), tag: 'chat' })).catch(console.error); } catch (e) { console.error(e); } });
   s.on('disconnect', online);
 });
 // Junta o push ao service worker e à página existentes, sem mexer nos teus ficheiros em public/
 const fs = require('fs');
-const inject = h => { if (!h.includes('/theme.js')) h = h.replace('</head>', '<script src="/theme.js"></script></head>'); if (!h.includes('/live.js')) h = h.replace('</body>', '<script src="/live.js"></script><script src="/push.js"></script><script src="/staff.js"></script><script src="/wallpaper.js"></script><script src="/qr.js"></script><script src="/chatplus.js"></script><script src="/mentions.js"></script><script src="/admin.js"></script><script src="/settings.js"></script></body>'); return h; };
+const inject = h => { if (!h.includes('/theme.js')) h = h.replace('</head>', '<script src="/theme.js"></script></head>'); if (!h.includes('/live.js')) h = h.replace('</body>', '<script src="/live.js"></script><script src="/push.js"></script><script src="/staff.js"></script><script src="/wallpaper.js"></script><script src="/qr.js"></script></body>'); return h; };
 app.get('/sw.js', (rq, rs) => fs.readFile(path.join(dir, 'public', 'sw.js'), 'utf8', (e, c) => rs.type('application/javascript').set('Cache-Control', 'no-cache').send("importScripts('/push-sw.js');\n" + (e ? '' : c))));
 app.get(['/', '/index.html'], (rq, rs, n) => fs.readFile(path.join(dir, 'public', 'index.html'), 'utf8', (e, h) => e ? n() : rs.type('html').send(inject(h))));
 app.use(express.static(path.join(dir, 'public'), { index: 'index.html' }));
