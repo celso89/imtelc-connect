@@ -12,18 +12,18 @@
   function applyWp() { const c = document.querySelector('.cv'); if (c) c.style.background = css(wpFor(key())); }
 
   const st = document.createElement('style');
-  st.textContent = '.wpg{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:8px 2px 12px}.wpt{aspect-ratio:3/4;border-radius:14px;border:2px solid var(--l);cursor:pointer;display:grid;place-items:center;color:var(--t);font:600 13px system-ui;padding:0;overflow:hidden;text-align:center;background:var(--bg)}.wpt.on{border-color:var(--v2);box-shadow:0 0 0 2px var(--v2)}.wpt span{background:#0006;color:#fff;border-radius:99px;padding:3px 10px;display:inline-flex;align-items:center;gap:6px}.wpt:active{transform:scale(.97)}';
+  st.textContent = '.wpg{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:8px 2px 12px}.wpt{position:relative;aspect-ratio:4/5;border-radius:16px;border:2px solid var(--l);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:6px;overflow:hidden;background:var(--bg);color:var(--v2);font:600 13px system-ui;text-align:center;transition:transform .1s}.wpt:active{transform:scale(.97)}.wpt.on{border-color:var(--v2);box-shadow:0 0 0 2px var(--v2)}.wpt.on:after{content:\"\\2713\";position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:50%;background:var(--v2);color:#fff;font:700 13px/22px system-ui;text-align:center}.wpt.wpx{background:color-mix(in srgb,var(--v2) 6%,var(--card));border-style:dashed}.wpt svg{display:block}.wpt .wpl{color:var(--t);font-weight:600;line-height:1.2}';
   document.head.appendChild(st);
 
-  const CAM = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+  const IMG = '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-9 9"/></svg>', RST = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 11-2.3-5.7M20 4v5h-5"/></svg>';
   let scope = 'all', ckey = '';
   window.IS_wpOpen = function (s) {
     scope = s || 'all'; ckey = key();
     const d = load(), cur = scope === 'chat' ? d.per[ckey] : d.all, same = v => cur && cur.v === v, isDef = scope === 'chat' ? cur && cur.t === 'def' : !cur;
     mbox.innerHTML = `<div class="shx"><div class="grip"></div><h3 style="margin:2px 4px 4px">Fundo ${scope === 'chat' ? 'desta conversa' : 'das conversas'}</h3>
-<div class="wpg"><button class="wpt${isDef ? ' on' : ''}" onclick="IS_wpSet(-1)"><span>Padrão</span></button>
+<div class="wpg"><button class="wpt wpx${isDef ? ' on' : ''}" onclick="IS_wpSet(-1)">${RST}<span class="wpl">Padrão</span></button>
 ${PRESETS.map(([n, v], i) => `<button class="wpt${same(v) ? ' on' : ''}" style="background:${v}" onclick="IS_wpSet(${i})" aria-label="${n}"></button>`).join('')}
-<label class="wpt${cur && cur.t === 'img' ? ' on' : ''}"><span>${CAM}Foto</span><input type="file" accept="image/*" hidden onchange="IS_wpImg(this.files[0])"></label></div>
+<label class="wpt wpx${cur && cur.t === 'img' ? ' on' : ''}">${IMG}<span class="wpl">Escolher imagem</span><input type="file" accept="image/*" hidden onchange="IS_wpImg(this.files[0])"></label></div>
 ${scope === 'chat' ? `<button class="act" onclick="IS_wpSet('geral')"><span>Usar o fundo geral</span></button>` : ''}</div>`;
     modal.classList.add('on');
   };
