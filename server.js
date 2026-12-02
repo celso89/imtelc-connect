@@ -39,7 +39,11 @@ for (const s of [
  `ALTER TABLE users ADD COLUMN IF NOT EXISTS session_version bigint NOT NULL DEFAULT 0`,
  `CREATE INDEX IF NOT EXISTS i_dms ON dms(from_id,to_id,id)`, `CREATE INDEX IF NOT EXISTS i_gm ON group_msgs(group_id,id)`,
  `CREATE INDEX IF NOT EXISTS i_st ON statuses(expires_at)`, `CREATE INDEX IF NOT EXISTS i_media ON media(expires_at)`,
- `CREATE UNIQUE INDEX IF NOT EXISTS u_like ON likes(from_id,to_id)`, `CREATE INDEX IF NOT EXISTS i_fr ON friendships(a,b)`
+ `CREATE UNIQUE INDEX IF NOT EXISTS u_like ON likes(from_id,to_id)`, `CREATE INDEX IF NOT EXISTS i_fr ON friendships(a,b)`,
+ // Definições por utilizador (privacidade dos estados, recibos de leitura) e likes nos eventos
+ `CREATE TABLE IF NOT EXISTS user_settings(user_id int PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,aura int NOT NULL DEFAULT 0 CHECK (aura>=0 AND aura<=5),status_vis text NOT NULL DEFAULT 'todos' CHECK (status_vis IN ('todos','amigos')))`,
+ `ALTER TABLE user_settings ADD COLUMN IF NOT EXISTS read_receipts boolean NOT NULL DEFAULT true`, `ALTER TABLE user_settings ADD COLUMN IF NOT EXISTS status_receipts boolean NOT NULL DEFAULT true`,
+ `CREATE TABLE IF NOT EXISTS event_likes(event_id int NOT NULL,user_id int NOT NULL,PRIMARY KEY(event_id,user_id))`, `CREATE INDEX IF NOT EXISTS i_evlikes ON event_likes(event_id)`
 ]) { try { await q(s); } catch (e) { console.error('migração:', e.message); } }
 await q(`UPDATE users SET role='admin' WHERE lower(name)=$1 AND role<>'admin'`, [OWNER]); // Celso Martinho = fundador + admin
 })();
@@ -51,6 +55,13 @@ const err = (r, c, e) => r.status(c).json({ e }), tok = u => jwt.sign({ id: u.id
 const svOk = (t, u) => (+t.sv || 0) === (+u.session_version || 0);
 const isOwner = u => u.name.toLowerCase() === OWNER && u.role === 'admin';
 const me = u => ({ id: u.id, username: u.username, name: u.name, genero: u.genero, classe: u.classe, sala: u.sala, curso: u.curso, estados: u.estados, bio: u.bio, foto: u.foto, role: u.role, status: u.status, avisos: u.avisos, owner: isOwner(u) });
+// ---- Definições do utilizador: quem vê os meus estados, recibos de leitura, confirmação de visto nos estados ----
+const PREF_DEF = { status_vis: 'todos', read_receipts: true, status_receipts: true };
+const getPrefs = async id => { const [r] = await q('SELECT status_vis,read_receipts,status_receipts FROM user_settings WHERE user_id=$1', [id]); return { ...PREF_DEF, ...(r || {}) }; };
+const meP = async u => ({ ...me(u), prefs: await getPrefs(u.id) });
+// Condição SQL: o utilizador `v` (ex.: '$1') pode ver o estado `s`? (dono, estados abertos a todos, ou amigos)
+const stVisible = v => `(s.user_id=${v} OR COALESCE((SELECT status_vis FROM user_settings WHERE user_id=s.user_id),'todos')='todos' OR EXISTS(SELECT 1 FROM friendships f WHERE f.accepted AND ((f.a=${v} AND f.b=s.user_id) OR (f.b=${v} AND f.a=s.user_id))))`;
+const recOn = v => `COALESCE((SELECT status_receipts FROM user_settings WHERE user_id=${v}),true)`;
 const wrap = f => (a, b, c) => f(a, b, c).catch(e => { console.error(e); err(b, 500, 'Erro no servidor.'); });
 async function auth(rq, rs, n) { try { const t = jwt.verify((rq.headers.authorization || '').slice(7) || rq.query.t || '', SECRET); const [u] = await q('SELECT * FROM users WHERE id=$1', [t.id]); if (!u || ['suspenso', 'banido'].includes(u.status) || !svOk(t, u)) throw 0; rq.u = u; n(); } catch { err(rs, 401, 'Sessão expirada.'); } }
 const mod = (rq, rs, n) => ['admin', 'mod'].includes(rq.u.role) ? n() : err(rs, 403, 'Sem permissão.');
@@ -86,14 +97,21 @@ app.post('/api/register-direcao', wrap(async (rq, rs) => {
 app.post('/api/login', wrap(async (rq, rs) => {
   const [u] = await q('SELECT * FROM users WHERE lower(username)=$1', [String(rq.body.username || '').trim().toLowerCase()]);
   if (!u || !(await bcrypt.compare(String(rq.body.password || ''), u.pass_hash))) return err(rs, 401, 'Utilizador ou palavra-passe errados.');
-  if (['suspenso', 'banido'].includes(u.status)) return err(rs, 403, 'Conta suspensa ou banida.'); rs.json({ token: tok(u), me: me(u) });
+  if (['suspenso', 'banido'].includes(u.status)) return err(rs, 403, 'Conta suspensa ou banida.'); rs.json({ token: tok(u), me: await meP(u) });
 }));
-app.get('/api/me', auth, (rq, rs) => rs.json({ me: me(rq.u) }));
+app.get('/api/me', auth, wrap(async (rq, rs) => rs.json({ me: await meP(rq.u) })));
+app.get('/api/settings', auth, wrap(async (rq, rs) => rs.json(await getPrefs(rq.u.id))));
+app.put('/api/settings', auth, wrap(async (rq, rs) => {
+  const b = rq.body || {}, c = await getPrefs(rq.u.id), bo = (k) => typeof b[k] === 'boolean' ? b[k] : c[k];
+  const n = { status_vis: ['todos', 'amigos'].includes(b.status_vis) ? b.status_vis : c.status_vis, read_receipts: bo('read_receipts'), status_receipts: bo('status_receipts') };
+  await q('INSERT INTO user_settings(user_id,status_vis,read_receipts,status_receipts) VALUES($1,$2,$3,$4) ON CONFLICT(user_id) DO UPDATE SET status_vis=excluded.status_vis,read_receipts=excluded.read_receipts,status_receipts=excluded.status_receipts', [rq.u.id, n.status_vis, n.read_receipts, n.status_receipts]);
+  if (n.status_vis !== c.status_vis || n.status_receipts !== c.status_receipts) io.emit('refresh'); rs.json(n);
+}));
 app.put('/api/me', auth, wrap(async (rq, rs) => {
   const b = rq.body, u = rq.u; if (u.role === 'direcao') { b.classe = u.classe; b.curso = u.curso; b.sala = ''; b.estados = u.estados; }
   const [n] = await q('UPDATE users SET name=$2,bio=$3,classe=$4,sala=$5,curso=$6,genero=$7,estados=$8,foto=COALESCE($9,foto) WHERE id=$1 RETURNING *',
     [u.id, String(b.name || u.name).trim().slice(0, 60) || u.name, String(b.bio || '').slice(0, 200), +b.classe || u.classe, String(b.sala || '').slice(0, 10), b.curso || u.curso, b.genero === 'F' ? 'F' : 'M', Array.isArray(b.estados) ? b.estados.slice(0, 8) : u.estados, /^data:image\//.test(b.foto || '') ? b.foto : null]);
-  io.emit('refresh'); rs.json({ me: me(n) });
+  io.emit('refresh'); rs.json({ me: await meP(n) });
 }));
 app.get('/api/users', auth, wrap(async (rq, rs) => rs.json(await q(`SELECT u.id,u.name,u.genero,(CASE WHEN u.role='direcao' THEN 0 ELSE u.classe END) classe,u.sala,(CASE WHEN u.role='direcao' THEN 'Direção IMTELC' ELSE u.curso END) curso,u.estados,u.bio,u.foto,u.role,u.status,(lower(u.name)=$2 AND u.role='admin') owner,
  (SELECT count(*)::int FROM likes l WHERE l.to_id=u.id) likes,EXISTS(SELECT 1 FROM likes l WHERE l.to_id=u.id AND l.from_id=$1) liked,
@@ -124,6 +142,7 @@ app.post('/api/push/unsubscribe', auth, wrap(async (rq, rs) => { await q('DELETE
 // ---- Vistos (✓ enviada, ✓✓ entregue, ✓✓ azul lida) e reações ----
 app.post('/api/dm/read/:peer', auth, wrap(async (rq, rs) => {
   const p = +rq.params.peer; if (!(p > 0)) return err(rs, 400, 'Inválido.');
+  if (!(await getPrefs(rq.u.id)).read_receipts) { await q('UPDATE dms SET delivered_at=COALESCE(delivered_at,now()) WHERE to_id=$1 AND from_id=$2 AND delivered_at IS NULL', [rq.u.id, p]); return rs.json({ ok: 1, n: 0 }); } // recibos desligados: não marca como lida
   const r = await q('UPDATE dms SET read_at=now(),delivered_at=COALESCE(delivered_at,now()) WHERE to_id=$1 AND from_id=$2 AND read_at IS NULL RETURNING id', [rq.u.id, p]);
   if (r.length) io.to('u' + p).emit('dmread', { by: rq.u.id, ids: r.map(x => x.id) }); rs.json({ ok: 1, n: r.length });
 }));
@@ -162,7 +181,7 @@ app.get('/api/reactions', auth, wrap(async (rq, rs) => {
 // ---- Mensagens ----
 const rid = v => Number.isInteger(+v) && +v > 0 ? +v : null, special = b => /^(🎤audio:|::stk:)/.test(b), canEdit = (rq, rs) => { if (!active(rq, rs)) return null; const b = String(rq.body.body || '').trim().slice(0, 300); if (!b || special(b)) { err(rs, 400, 'Texto inválido.'); return null; } return b; };
 app.get('/api/messages', auth, wrap(async (rq, rs) => rs.json((await q('SELECT m.id,m.user_id,u.name,m.body,m.created_at,m.reply_to,m.edited,m.fwd FROM messages m JOIN users u ON u.id=m.user_id ORDER BY m.id DESC LIMIT 150')).reverse())));
-app.get('/api/dms', auth, wrap(async (rq, rs) => rs.json((await q('SELECT id,from_id,to_id,body,created_at,reply_to,edited,fwd,delivered_at,read_at FROM dms WHERE from_id=$1 OR to_id=$1 ORDER BY id DESC LIMIT 500', [rq.u.id])).reverse())));
+app.get('/api/dms', auth, wrap(async (rq, rs) => rs.json((await q('SELECT id,from_id,to_id,body,created_at,reply_to,edited,fwd,delivered_at,CASE WHEN from_id=$1 AND COALESCE((SELECT read_receipts FROM user_settings WHERE user_id=$1),true) IS FALSE THEN NULL ELSE read_at END read_at FROM dms WHERE from_id=$1 OR to_id=$1 ORDER BY id DESC LIMIT 500', [rq.u.id])).reverse())));
 app.post('/api/dm/:id', auth, wrap(async (rq, rs) => {
   if (!active(rq, rs)) return; const b = String(rq.body.body || '').trim().slice(0, 300), to = +rq.params.id; if (!b) return err(rs, 400, 'Mensagem vazia.'); if (!(await media.canSend(b, rq.u.id))) return err(rs, 403, 'Áudio indisponível.');
   const on = (await io.in('u' + to).fetchSockets()).length > 0;
@@ -198,9 +217,10 @@ app.get('/api/audio/:id', auth, wrap(async (rq, rs) => {
 }));
 // ---- Estados (foto ou texto, 24 h) ----
 const img = (tb, c = 'image') => wrap(async (rq, rs) => { const [r] = await q(`SELECT ${c} AS image FROM ${tb} WHERE id=$1`, [rq.params.id]), m = r && /^data:(image\/\w+);base64,(.+)$/.exec(r.image || ''); if (!m) return rs.status(404).end(); rs.type(m[1]).set('Cache-Control', 'private, max-age=86400').send(Buffer.from(m[2], 'base64')); });
-app.get('/api/statuses/:id/img', auth, img('statuses')); app.get('/api/events/:id/img', auth, img('events'));
-app.get('/api/statuses', auth, wrap(async (rq, rs) => rs.json(await q(`SELECT s.id,s.user_id,s.kind,s.text,s.bg,s.created_at,(SELECT count(*)::int FROM status_views v WHERE v.status_id=s.id) views,EXISTS(SELECT 1 FROM status_views v WHERE v.status_id=s.id AND v.user_id=$1) seen FROM statuses s WHERE s.expires_at>now() ORDER BY s.id`, [rq.u.id]))));
-app.get('/api/statuses/:id/views', auth, wrap(async (rq, rs) => rs.json(await q(`SELECT u.id,u.name,u.foto FROM status_views v JOIN users u ON u.id=v.user_id JOIN statuses s ON s.id=v.status_id WHERE v.status_id=$1 AND s.user_id=$2 ORDER BY u.name`, [rq.params.id, rq.u.id]))));
+const stImg = img('statuses');
+app.get('/api/statuses/:id/img', auth, wrap(async (rq, rs, n) => { const id = +rq.params.id; if (!(id > 0) || !(await q(`SELECT 1 FROM statuses s WHERE s.id=$2 AND ${stVisible('$1')}`, [rq.u.id, id])).length) return rs.status(404).end(); return stImg(rq, rs, n); })); app.get('/api/events/:id/img', auth, img('events'));
+app.get('/api/statuses', auth, wrap(async (rq, rs) => rs.json(await q(`SELECT s.id,s.user_id,s.kind,s.text,s.bg,s.created_at,(CASE WHEN s.user_id=$1 AND ${recOn('$1')} THEN (SELECT count(*)::int FROM status_views v WHERE v.status_id=s.id AND ${recOn('v.user_id')}) ELSE 0 END) views,EXISTS(SELECT 1 FROM status_views v WHERE v.status_id=s.id AND v.user_id=$1) seen FROM statuses s WHERE s.expires_at>now() AND ${stVisible('$1')} ORDER BY s.id`, [rq.u.id]))));
+app.get('/api/statuses/:id/views', auth, wrap(async (rq, rs) => rs.json(await q(`SELECT u.id,u.name,u.foto FROM status_views v JOIN users u ON u.id=v.user_id JOIN statuses s ON s.id=v.status_id WHERE v.status_id=$1 AND s.user_id=$2 AND ${recOn('$2')} AND ${recOn('v.user_id')} ORDER BY u.name`, [rq.params.id, rq.u.id]))));
 app.post('/api/statuses', auth, wrap(async (rq, rs) => {
   const b = rq.body, k = b.kind === 'foto' ? 'foto' : 'txt', t = String(b.text || '').trim().slice(0, 120);
   if (k === 'foto' && !/^data:image\/(jpeg|png|webp);base64,/.test(b.image || '')) return err(rs, 400, 'Foto inválida.'); if (k === 'txt' && !t) return err(rs, 400, 'Escreve o estado.');
@@ -208,7 +228,7 @@ app.post('/api/statuses', auth, wrap(async (rq, rs) => {
 }));
 app.delete('/api/statuses/:id', auth, wrap(async (rq, rs) => { await q('DELETE FROM statuses WHERE id=$1 AND (user_id=$2 OR $3)', [rq.params.id, rq.u.id, rq.u.role === 'admin']); io.emit('refresh'); rs.json({ ok: 1 }); }));
 app.post('/api/statuses/:id/view', auth, wrap(async (rq, rs) => {
-  const r = await q('INSERT INTO status_views SELECT s.id,$2 FROM statuses s WHERE s.id=$1 AND s.user_id<>$2 ON CONFLICT DO NOTHING RETURNING status_id', [rq.params.id, rq.u.id]);
+  const r = await q(`INSERT INTO status_views SELECT s.id,$2 FROM statuses s WHERE s.id=$1 AND s.user_id<>$2 AND ${stVisible('$2')} ON CONFLICT DO NOTHING RETURNING status_id`, [rq.params.id, rq.u.id]);
   if (r.length) { const [s] = await q('SELECT user_id FROM statuses WHERE id=$1', [rq.params.id]); io.to('u' + s.user_id).emit('refresh'); } rs.json({ ok: 1 });
 }));
 // ---- Grupos e setores (estilo WhatsApp: descrição, membros, admins) ----
@@ -217,7 +237,7 @@ const myGm = async (rq, rs) => { const m = await gm(+(rq.params.id || rq.params.
 const onlyAdm = (m, rs) => m.role === 'admin' || (err(rs, 403, 'Só os admins do grupo podem fazer isto.'), false);
 const okPhoto = p => /^data:image\/(jpeg|png|webp);base64,/.test(p || '') && p.length < 90000;
 const join = (uid, gid) => io.in('u' + uid).socketsJoin('grp' + gid);
-app.get('/api/groups', auth, wrap(async (rq, rs) => rs.json(await q(`SELECT g.id,g.name,g.kind,g.description,(g.photo IS NOT NULL AND g.photo<>'') has_photo,x.role myrole,(SELECT count(*)::int FROM group_members y WHERE y.group_id=g.id) members,(SELECT body FROM group_msgs m WHERE m.group_id=g.id ORDER BY id DESC LIMIT 1) last FROM groups g JOIN group_members x ON x.group_id=g.id AND x.user_id=$1 ORDER BY g.id`, [rq.u.id]))));
+app.get('/api/groups', auth, wrap(async (rq, rs) => rs.json(await q(`SELECT g.id,g.name,g.kind,g.description,(g.photo IS NOT NULL AND g.photo<>'') has_photo,x.role myrole,(SELECT count(*)::int FROM group_members y WHERE y.group_id=g.id) members,(SELECT body FROM group_msgs m WHERE m.group_id=g.id ORDER BY id DESC LIMIT 1) last,(SELECT created_at FROM group_msgs m WHERE m.group_id=g.id ORDER BY id DESC LIMIT 1) last_at,(SELECT user_id FROM group_msgs m WHERE m.group_id=g.id ORDER BY id DESC LIMIT 1) last_uid FROM groups g JOIN group_members x ON x.group_id=g.id AND x.user_id=$1 ORDER BY g.id`, [rq.u.id]))));
 app.post('/api/groups', auth, wrap(async (rq, rs) => {
   const b = rq.body, n = String(b.name || '').trim().slice(0, 40), k = b.kind === 'setor' && ['admin', 'mod'].includes(rq.u.role) ? 'setor' : 'grupo'; if (!n) return err(rs, 400, 'Dá um nome ao grupo.');
   const [g] = await q('INSERT INTO groups(name,description,photo,kind,owner_id) VALUES($1,$2,$3,$4,$5) RETURNING id', [n, String(b.description || '').trim().slice(0, 200), okPhoto(b.photo) ? b.photo : null, k, rq.u.id]);
@@ -297,12 +317,17 @@ setInterval(async () => { try {
   (await q(`DELETE FROM group_msgs m USING chat_timers t WHERE t.user_a=-m.group_id AND t.user_b=0 AND t.secs>0 AND m.created_at>=t.since AND m.created_at<now()-make_interval(secs=>t.secs) RETURNING m.id,m.group_id`)).forEach(x => io.to('grp' + x.group_id).emit('delg', x.id));
 } catch (e) { console.error('limpeza', e.message); } }, 30000);
 // ---- Eventos ----
-app.get('/api/events', auth, wrap(async (rq, rs) => rs.json(await q(`SELECT id,user_id,(CASE kind WHEN 'comunicado' THEN '📢 Comunicado: '||title WHEN 'atividade' THEN '🎯 Atividade: '||title ELSE title END) AS title,body,starts_at,created_at,(image IS NOT NULL AND image<>'') has_img FROM events ORDER BY COALESCE(starts_at,created_at) DESC LIMIT 50`))));
+app.get('/api/events', auth, wrap(async (rq, rs) => rs.json(await q(`SELECT e.id,e.user_id,u.name author,u.role author_role,(CASE e.kind WHEN 'comunicado' THEN '📢 Comunicado: '||e.title WHEN 'atividade' THEN '🎯 Atividade: '||e.title ELSE e.title END) AS title,e.body,e.starts_at,e.created_at,(e.image IS NOT NULL AND e.image<>'') has_img,(SELECT count(*)::int FROM event_likes l WHERE l.event_id=e.id) likes,EXISTS(SELECT 1 FROM event_likes l WHERE l.event_id=e.id AND l.user_id=$1) liked FROM events e LEFT JOIN users u ON u.id=e.user_id ORDER BY COALESCE(e.starts_at,e.created_at) DESC LIMIT 50`, [rq.u.id]))));
+app.post('/api/events/:id/like', auth, wrap(async (rq, rs) => {
+  const id = +rq.params.id; if (!(id > 0)) return err(rs, 400, 'Inválido.'); if (!(await q('SELECT 1 FROM events WHERE id=$1', [id])).length) return err(rs, 404, 'Evento não encontrado.');
+  const had = (await q('DELETE FROM event_likes WHERE event_id=$1 AND user_id=$2 RETURNING 1', [id, rq.u.id])).length; if (!had) await q('INSERT INTO event_likes(event_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING', [id, rq.u.id]);
+  const [c] = await q('SELECT count(*)::int n FROM event_likes WHERE event_id=$1', [id]); io.emit('evlike', { id, likes: c.n }); rs.json({ ok: 1, liked: !had, likes: c.n });
+}));
 app.post('/api/events', auth, mod, wrap(async (rq, rs) => {
   const b = rq.body; if (!String(b.title || '').trim()) return err(rs, 400, 'Falta o título.'); if (b.image && !/^data:image\/(jpeg|png|webp);base64,/.test(b.image)) return err(rs, 400, 'Imagem inválida.');
   await q('INSERT INTO events(user_id,title,body,image,starts_at) VALUES($1,$2,$3,$4,$5)', [rq.u.id, String(b.title).slice(0, 80), String(b.body || '').slice(0, 500), b.image || null, b.starts_at || null]); io.emit('refresh'); rs.json({ ok: 1 });
 }));
-app.delete('/api/events/:id', auth, mod, wrap(async (rq, rs) => { await q('DELETE FROM events WHERE id=$1', [rq.params.id]); io.emit('refresh'); rs.json({ ok: 1 }); }));
+app.delete('/api/events/:id', auth, mod, wrap(async (rq, rs) => { await q('DELETE FROM events WHERE id=$1', [rq.params.id]); await q('DELETE FROM event_likes WHERE event_id=$1', [rq.params.id]); io.emit('refresh'); rs.json({ ok: 1 }); }));
 // ---- Direção: ver alunos/classes e publicar comunicados e atividades (NÃO pode apagar nem desativar contas) ----
 const staff = (rq, rs, n) => ['admin', 'direcao'].includes(rq.u.role) ? n() : err(rs, 403, 'Só a direção.');
 app.get('/api/staff/overview', auth, staff, wrap(async (rq, rs) => rs.json({
@@ -321,7 +346,7 @@ app.post('/api/staff/posts', auth, staff, wrap(async (rq, rs) => {
 }));
 app.delete('/api/staff/posts/:id', auth, staff, wrap(async (rq, rs) => {
   const r = await q(`DELETE FROM events WHERE id=$1 AND kind IN ('comunicado','atividade') AND ($2 OR user_id=$3) RETURNING id`, [rq.params.id, rq.u.role === 'admin', rq.u.id]);
-  if (!r.length) return err(rs, 404, 'Não encontrada ou não és o autor.'); io.emit('refresh'); rs.json({ ok: 1 });
+  if (!r.length) return err(rs, 404, 'Não encontrada ou não és o autor.'); await q('DELETE FROM event_likes WHERE event_id=$1', [r[0].id]); io.emit('refresh'); rs.json({ ok: 1 });
 }));
 // ---- Painel de administração e histórico (lib/) ----
 getSettings = require('./lib/admin')({ app, pool, q, auth, adm, wrap, err, io, isOwner, bcrypt, ready });
