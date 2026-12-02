@@ -53,3 +53,14 @@ html.no-tk-in #chatbox .tk{display:none}
 .gv-opt{display:flex;align-items:center;gap:12px;padding:10px 12px;border-bottom:1px solid var(--l);cursor:pointer}.gv-opt:last-child{border-bottom:0}.gv-opt .av{width:38px;height:38px;font-size:15px;flex:none}.gv-opt span{flex:1;min-width:0;font-weight:600}
 .gv-opt input{position:absolute;opacity:0;width:0;height:0}.gv-opt i{width:24px;height:24px;border-radius:50%;border:2px solid var(--l);display:grid;place-items:center;color:transparent;flex:none;transition:background .15s,border-color .15s}
 .gv-opt input:checked~i{background:var(--v2);border-color:var(--v2);color:#fff}.gv-opt input:focus-visible~i{outline:2px solid var(--v2);outline-offset:2px}
+
+/* Eventos: cabeçalho do autor refinado (sem o bloco colorido do cabeçalho da app) */
+.ev .evh{display:flex;align-items:center;gap:12px;margin:0 0 12px;padding:0;background:none;border:0;box-shadow:none;color:var(--t)}
+.ev .evh .av{width:46px;height:46px;font-size:18px;flex:none;box-shadow:0 0 0 2px var(--card),0 0 0 4px color-mix(in srgb,var(--v2) 55%,transparent)}
+.ev .evw{min-width:0;display:flex;flex-direction:column;gap:3px}
+.ev .evw b{font-size:16px;font-weight:700;line-height:1.2;color:var(--t);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ev .evm{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px;color:var(--m)}
+.ev .evr{font-style:normal;font-weight:700;font-size:11.5px;letter-spacing:.02em;color:var(--v2);background:color-mix(in srgb,var(--v2) 11%,transparent);padding:2px 9px;border-radius:99px}
+.ev .evm time{font-size:12.5px}
+.ev .evi{max-height:62vh;object-fit:cover;border-radius:14px}
+.ev .evf{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0;padding:10px 0 0;background:none;border:0;border-top:1px solid var(--l)}
