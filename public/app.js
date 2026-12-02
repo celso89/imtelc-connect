@@ -298,9 +298,11 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch
 const VV=window.visualViewport;
 function chatFit(){const c=document.querySelector('.cv');document.body.classList.toggle('chat-open',!!c);if(!c){document.body.classList.remove('kb');return}
  const h=VV?VV.height:innerHeight,top=VV?VV.offsetTop:0,kb=VV?innerHeight-VV.height-VV.offsetTop>80:false;
- c.style.height=h+'px';c.style.top=top+'px';c.style.bottom='auto';document.body.classList.toggle('kb',kb);
+ /* Só ajusta a altura quando o teclado está aberto; sem teclado o CSS (fixed, topo a fundo) cola a barra de conversa ao fundo do ecrã. */
+ if(kb){c.style.height=h+'px';c.style.top=top+'px';c.style.bottom='auto'}else{c.style.height='';c.style.top='';c.style.bottom=''}
+ document.body.classList.toggle('kb',kb);
  const b=$('#chatbox');if(b&&kb&&c.dataset.kb!=='1')b.scrollTop=1e9;c.dataset.kb=kb?'1':'0'}
-if(VV){VV.addEventListener('resize',chatFit);VV.addEventListener('scroll',chatFit)}addEventListener('orientationchange',()=>setTimeout(chatFit,300));
+if(VV){VV.addEventListener('resize',chatFit);VV.addEventListener('scroll',chatFit)}addEventListener('orientationchange',()=>setTimeout(chatFit,300));addEventListener('resize',()=>setTimeout(chatFit,120));addEventListener('pageshow',()=>setTimeout(chatFit,50));document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(chatFit,120)});
 function chatInit(){const c=document.querySelector('.cv');if(!c){document.body.classList.remove('chat-open','kb');return}if(c.dataset.i)return;c.dataset.i=1;chatFit();
  const b=$('#chatbox'),j=document.createElement('button');j.className='jb';j.setAttribute('aria-label','Ir para as últimas mensagens');j.textContent='↓';j.onclick=()=>b.scrollTo({top:1e9,behavior:'smooth'});c.append(j);
  let sx=0,sy=0,sw=null,dx=0;
@@ -308,6 +310,6 @@ function chatInit(){const c=document.querySelector('.cv');if(!c){document.body.c
  b.addEventListener('touchmove',e=>{if(!sw)return;const x=e.touches[0].clientX-sx,y=e.touches[0].clientY-sy;if(!dx&&Math.abs(y)>Math.abs(x)){sw=null;return}if(x>0){dx=Math.min(x,80);sw.style.transition='none';sw.style.transform='translateX('+dx+'px)'}},{passive:true});
  b.addEventListener('touchend',()=>{if(!sw)return;const w=sw;sw=null;w.style.transition='';w.style.transform='';if(dx>=60&&can()){if(navigator.vibrate)navigator.vibrate(10);replyTo(+w.dataset.id)}dx=0});
  b.addEventListener('scroll',()=>j.classList.toggle('on',b.scrollHeight-b.scrollTop-b.clientHeight>300),{passive:true});
- const i=$('#cm');if(i)i.addEventListener('focus',()=>setTimeout(()=>{chatFit();b.scrollTop=1e9},320))}
+ const i=$('#cm');if(i){i.addEventListener('focus',()=>setTimeout(()=>{chatFit();b.scrollTop=1e9},320));i.addEventListener('blur',()=>{setTimeout(chatFit,150);setTimeout(chatFit,500)})}}
 new MutationObserver(chatInit).observe(document.getElementById('app'),{childList:true});
 
