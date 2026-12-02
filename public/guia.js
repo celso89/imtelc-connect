@@ -245,6 +245,7 @@
   const words = text => [...new Set(normalize(text).split(' ').filter(w => w.length > 1 && !ignore.has(w)))];
   const contains = (text, term) => (` ${text} `).includes(` ${term} `);
   const icon = {
+    assistant: '<path d="M11 3.5l1.9 5.1 5.1 1.9-5.1 1.9L11 17.5l-1.9-5.1L4 10.5l5.1-1.9z"/><path d="M18.5 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/>',
     bubble: '<path d="M4 5.5h16v11H9.5L5 20v-3.5H4z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01"/>',
     help: '<circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.6c0 1.9-2.7 2.4-2.7 4.2m0 2.4h.01"/>',
     close: '<path d="m6 6 12 12M18 6 6 18"/>',
@@ -291,7 +292,7 @@
     title.id = 'imc-guia-title';
     const heading = element('div', 'imc-guia-heading');
     heading.append(element('p', 'imc-guia-eyebrow', 'IMTELC Connect'), title);
-    brand.append(badge('help'), heading);
+    brand.append(badge('assistant'), heading);
     const close = button('', 'imc-guia-close', () => dialog.close(), 'close');
     close.setAttribute('aria-label', 'Fechar ajuda');
     close.autofocus = true;
