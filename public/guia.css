@@ -316,3 +316,28 @@
   #imc-guia .imc-guia-mode { margin-top: 4px; }
   #imc-guia .imc-guia-form { padding-block: 3px; }
 }
+
+/* Balão de ajuda (chat) no canto, fora das conversas */
+.imc-guia-launch.imc-guia-fab {
+  position: fixed;
+  right: 18px;
+  bottom: calc(88px + env(safe-area-inset-bottom, 0px) + var(--imc-up, 0px));
+  z-index: 4;
+  inline-size: 46px;
+  block-size: 46px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--card, #fff);
+  color: var(--v2, #a3203f);
+  box-shadow: 0 6px 16px -6px rgba(42, 17, 24, .45), 0 0 0 1px var(--l, #ead9d9);
+  transition: transform .12s;
+}
+.imc-guia-launch.imc-guia-fab:active { transform: scale(.92); }
+.imc-guia-launch.imc-guia-fab[hidden] { display: none !important; }
+.imc-guia-launch.imc-guia-fab .imc-guia-text { display: none; }
+.imc-guia-launch.imc-guia-fab .imc-guia-icon { inline-size: 24px; block-size: 24px; }
+.imc-guia-launch.imc-guia-fab:hover { background: color-mix(in srgb, var(--v2, #a3203f) 8%, var(--card, #fff)); }
+.imc-guia-launch.imc-guia-fab:focus-visible { outline-color: var(--v2, #a3203f); }
+body:has(#sv.on) .imc-guia-fab, body:has(#modal.on) .imc-guia-fab { display: none; }
