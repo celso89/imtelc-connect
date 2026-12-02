@@ -50,6 +50,7 @@ ${reg ? `<label>Código da direção</label><input id="dk" type="password" autoc
 
   // ---------- separador "Direção" na barra de baixo ----------
   function navTab() {
+    return; // a Direção abre-se em Config → Gestão → Painel da Direção
     if (!isStaff() || $$('dir-tab')) return;
     const b = document.createElement('button'); b.id = 'dir-tab';
     b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V10l7-5 7 5v11M9 21v-6h6v6"/></svg>Direção';
