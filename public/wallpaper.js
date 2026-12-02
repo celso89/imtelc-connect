@@ -12,9 +12,10 @@
   function applyWp() { const c = document.querySelector('.cv'); if (c) c.style.background = css(wpFor(key())); }
 
   const st = document.createElement('style');
-  st.textContent = '.wpg{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:8px 2px 12px}.wpt{aspect-ratio:3/4;border-radius:14px;border:2px solid var(--l);cursor:pointer;display:grid;place-items:center;color:var(--t);font:600 13px system-ui;padding:0;overflow:hidden;text-align:center;background:var(--bg)}.wpt.on{border-color:var(--v2);box-shadow:0 0 0 2px var(--v2)}.wpt span{background:#0006;color:#fff;border-radius:99px;padding:2px 8px}';
+  st.textContent = '.wpg{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:8px 2px 12px}.wpt{aspect-ratio:3/4;border-radius:14px;border:2px solid var(--l);cursor:pointer;display:grid;place-items:center;color:var(--t);font:600 13px system-ui;padding:0;overflow:hidden;text-align:center;background:var(--bg)}.wpt.on{border-color:var(--v2);box-shadow:0 0 0 2px var(--v2)}.wpt span{background:#0006;color:#fff;border-radius:99px;padding:3px 10px;display:inline-flex;align-items:center;gap:6px}.wpt:active{transform:scale(.97)}';
   document.head.appendChild(st);
 
+  const CAM = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
   let scope = 'all', ckey = '';
   window.IS_wpOpen = function (s) {
     scope = s || 'all'; ckey = key();
@@ -22,7 +23,7 @@
     mbox.innerHTML = `<div class="shx"><div class="grip"></div><h3 style="margin:2px 4px 4px">Fundo ${scope === 'chat' ? 'desta conversa' : 'das conversas'}</h3>
 <div class="wpg"><button class="wpt${isDef ? ' on' : ''}" onclick="IS_wpSet(-1)"><span>Padrão</span></button>
 ${PRESETS.map(([n, v], i) => `<button class="wpt${same(v) ? ' on' : ''}" style="background:${v}" onclick="IS_wpSet(${i})" aria-label="${n}"></button>`).join('')}
-<label class="wpt${cur && cur.t === 'img' ? ' on' : ''}"><span>📷 Foto</span><input type="file" accept="image/*" hidden onchange="IS_wpImg(this.files[0])"></label></div>
+<label class="wpt${cur && cur.t === 'img' ? ' on' : ''}"><span>${CAM}Foto</span><input type="file" accept="image/*" hidden onchange="IS_wpImg(this.files[0])"></label></div>
 ${scope === 'chat' ? `<button class="act" onclick="IS_wpSet('geral')"><span>Usar o fundo geral</span></button>` : ''}</div>`;
     modal.classList.add('on');
   };
@@ -35,17 +36,13 @@ ${scope === 'chat' ? `<button class="act" onclick="IS_wpSet('geral')"><span>Usar
   window.IS_wpSet = i => save(i === 'geral' ? 'geral' : i < 0 ? { t: 'def' } : { t: PRESETS[i][1].startsWith('linear') ? 'grad' : 'color', v: PRESETS[i][1] });
   window.IS_wpImg = async f => { if (!f) return; try { save({ t: 'img', v: await shrink(f, 900) }); } catch (e) { toast('Não consegui abrir a foto.'); } };
 
-  // opção no menu ⋮ da conversa
-  try {
-    const _cm = chatMenu;
-    chatMenu = async function () { await _cm.apply(this, arguments); const sh = document.querySelector('#mbox .sheet'); if (sh && !$$('wp-chat')) { const b = document.createElement('button'); b.id = 'wp-chat'; b.className = 'b s'; b.textContent = '🖼️ Fundo da conversa'; b.onclick = () => IS_wpOpen('chat'); sh.insertBefore(b, sh.firstChild); } };
-  } catch (e) {}
+  // a opção "Fundo da conversa" está no menu ⋮ (chatMenu em app.js)
 
   // opção nas Definições (cartão criado pelo theme.js)
   function settings() {
     const c = $$('theme-card'); if (!c || $$('wp-set')) return;
     const d = document.createElement('div'); d.id = 'wp-set';
-    d.innerHTML = '<label style="display:block;margin-top:12px">Fundo das conversas</label><div class="row" style="margin:6px 0 0"><button type="button" class="b s sm" onclick="IS_wpOpen(\'all\')">🖼️ Escolher fundo</button></div>';
+    d.innerHTML = '<label style="display:block;margin-top:12px">Fundo das conversas</label><div class="row" style="margin:6px 0 0"><button type="button" class="b s sm" onclick="IS_wpOpen(\'all\')">Escolher fundo</button></div>';
     c.appendChild(d);
   }
   const tick = () => { applyWp(); settings(); };
