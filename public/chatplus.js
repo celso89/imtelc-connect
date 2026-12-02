@@ -46,11 +46,12 @@
   const TK = ['<svg viewBox="0 0 18 11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5.8l3.2 3.2L11.5 1.8"/></svg>',
     '<svg viewBox="0 0 18 11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 5.8l3.2 3.2L10 1.8M6.5 5.8l3.2 3.2L16 1.8"/></svg>'];
   function ticks() {
-    if (V !== 'chat' || typeof C !== 'number') return;
-    const m = new Map(DMS.map(d => [+d.id, d]));
+    if (V !== 'chat' || C === null) return;
+    const dm = typeof C === 'number', m = dm ? new Map(DMS.map(d => [+d.id, d])) : null, off = typeof rrOff === 'function' && rrOff();
     document.querySelectorAll('#chatbox .bw.me').forEach(w => {
-      const d = m.get(+w.dataset.id), sm = w.querySelector('.bb small'); if (!d || !sm) return;
-      const s = d.read_at ? 2 : d.delivered_at ? 1 : 0; let t = sm.querySelector('.tk');
+      const sm = w.querySelector('.bb small'); if (!sm) return;
+      const d = dm ? m.get(+w.dataset.id) : null; if (dm && !d) return;
+      const s = d ? (d.read_at && !off ? 2 : d.delivered_at ? 1 : 0) : 0; let t = sm.querySelector('.tk');
       if (t && +t.dataset.s === s) return;
       if (!t) { t = document.createElement('span'); t.className = 'tk'; sm.appendChild(t); }
       t.dataset.s = s; t.classList.toggle('r', s === 2); t.innerHTML = TK[s ? 1 : 0]; t.setAttribute('aria-label', ['Enviada', 'Entregue', 'Lida'][s]);
@@ -58,7 +59,7 @@
   }
   try { const _mr = markRead; markRead = function () { _mr.apply(this, arguments); try { sendRead(); } catch (e) {} }; } catch (e) {}
   function sendRead() {
-    if (V !== 'chat' || typeof C !== 'number' || document.visibilityState !== 'visible') return;
+    if (V !== 'chat' || typeof C !== 'number' || document.visibilityState !== 'visible' || (typeof rrOff === 'function' && rrOff())) return; // recibos desligados: não avisa que leste
     const un = DMS.filter(d => d.from_id === C && d.to_id === ME.id && !d.read_at); if (!un.length) return;
     const now = new Date().toISOString(); un.forEach(d => { d.read_at = now; d.delivered_at = d.delivered_at || now; });
     api('POST', '/dm/read/' + C).catch(() => { un.forEach(d => { d.read_at = null; }); });
