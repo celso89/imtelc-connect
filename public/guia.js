@@ -52,7 +52,7 @@
       summary: 'Conversa com várias pessoas. A gestão do grupo depende das tuas permissões.',
       keys: 'grupo grupos novo grupo criar grupo membros adicionar grupo setor sair grupo',
       steps: [
-        'Em «Chats», toca em «+ Grupo». Escreve o nome, selecciona os membros e toca em «Criar».',
+        'Em «Chats», toca no botão de nova conversa (canto inferior direito) e escolhe «Novo grupo». Escreve o nome, selecciona os membros e toca em «Criar».',
         'Abre o grupo e toca no nome, no topo, para veres a informação e a lista de membros.',
         'Se administras o grupo, usa «Editar grupo» ou «Adicionar membros». No fundo da informação do grupo, encontras «Sair do grupo».'
       ]
@@ -120,8 +120,8 @@
       keys: 'procurar conversa pesquisa de chats encontrar chat fixar fixo desafixar desafixo pin fixadas filtro rascunho rascunhos não lidas',
       when: extendedChat,
       steps: [
-        'Abre «Chats», escreve o nome em «Procurar conversa» ou usa os filtros «Não lidas», «Grupos» e «Fixadas».',
-        'Abre a conversa e toca em «Fixar» na barra da conversa. Para desfazer, toca em «Desafixar».',
+        'Em «Chats», prime sem largar a conversa que queres no topo da lista.',
+        'Toca em «Afixar conversa». Para desfazer, prime outra vez e toca em «Desafixar conversa».',
         'Se começares a escrever sem enviar, o rascunho volta a aparecer quando abrires a mesma conversa neste navegador.'
       ],
       tip: 'As conversas fixadas e os rascunhos ficam associados a esta conta neste navegador.'
@@ -161,7 +161,7 @@
       summary: 'Actualiza o teu nome, descrição e foto de perfil.',
       keys: 'editar perfil foto perfil avatar biografia descrição curso sala guardar foto',
       steps: () => [
-        config() ? 'Abre «Config.» → «Conta» → «Editar perfil».' : 'Abre «Perfil» e procura «Editar perfil».',
+        config() ? 'Abre «Config» → «Conta» → «Editar perfil».' : 'Abre «Perfil» e procura «Editar perfil».',
         'Actualiza os campos. Para trocar a foto, toca em «Escolher foto de perfil» e selecciona uma imagem.',
         'Toca em «Guardar» para aplicar as alterações.'
       ]
@@ -172,7 +172,7 @@
       keys: 'alterar palavra-passe trocar palavra passe mudo senha mudar senha mudar palavra-passe trocar senha alterar senha',
       when: config,
       steps: [
-        'Abre «Config.» → «Conta» e escolhe «Alterar palavra-passe».',
+        'Abre «Config» → «Conta» e escolhe «Alterar palavra-passe».',
         'Preenche o formulário com a palavra-passe actual e uma nova com pelo menos 6 caracteres. Confirma a alteração.'
       ],
       tip: 'Se já não consegues iniciar sessão, consulta «Resolver problemas de acesso».'
@@ -183,8 +183,8 @@
       keys: 'privacidade vistos recibos leitura vistos azuis quem pode ver online ocultar invisível',
       when: config,
       steps: [
-        'Abre «Config.» → «Privacidade».',
-        'Entra em «Foto de perfil», «Estados» ou «Quem me pode enviar mensagens» para escolher uma opção.',
+        'Abre «Config» → «Privacidade».',
+        'Em «Recibos de leitura» escolhe se mostras os tiques azuis. Em «Estados» escolhe quem vê os teus estados e se mostras a confirmação de visualização.',
         'Se desligares «Recibos de leitura», deixas de enviar e de ver os vistos azuis nas conversas privadas.'
       ]
     },
@@ -196,7 +196,7 @@
       steps: [
         'Para bloquear ou denunciar alguém, abre o perfil da pessoa e procura «Segurança».',
         'Para reportar conteúdo, toca na mensagem e procura «Denunciar mensagem», quando estiver disponível. Escolhe o motivo que melhor descreve o problema.',
-        'Para pedir ajuda humana, abre «Config.» → «Ajuda e informações» → «Falar com a direção». Para falhas na app, existe também «Reportar um problema».'
+        'Para pedir ajuda humana, abre «Config» → «Ajuda e informações» → «Falar com a direção». Para falhas na app, existe também «Reportar um problema».'
       ],
       tip: 'O Guia de membros não envia denúncias, não lê conversas e não contacta a direção por ti.'
     },
@@ -206,7 +206,7 @@
       keys: 'notificação notificações avisos alerta push desativar alerta ativar notificações não recebo notificações som',
       when: config,
       steps: [
-        'Abre «Config.» → «Notificações».',
+        'Abre «Config» → «Notificações».',
         'Se «Receber notificações» estiver disponível, activa a opção e aceita a permissão do navegador.',
         'Em «Avisar-me de», selecciona os tipos de aviso que pretendes. Se bloqueaste o pedido de permissão, verifica as definições do navegador.'
       ]
@@ -217,7 +217,7 @@
       keys: 'tema escuro claro aparência aspeto aspecto letra acessibilidade animações fundo wallpaper papel de parede chat prefs',
       when: config,
       steps: () => [
-        'Abre «Config.» → «Conversas».',
+        'Abre «Config» → «Conversas».',
         'Escolhe «Tema» para alternar entre claro, escuro e automático. Usa «Tamanho da letra» para ajustar as mensagens.',
         ...(typeof window.IS_wpOpen === 'function' ? ['Usa «Fundo das conversas» para mudar o fundo.'] : []),
         'Se preferes menos movimento no ecrã, activa «Reduzir animações».'
@@ -245,6 +245,7 @@
   const words = text => [...new Set(normalize(text).split(' ').filter(w => w.length > 1 && !ignore.has(w)))];
   const contains = (text, term) => (` ${text} `).includes(` ${term} `);
   const icon = {
+    bubble: '<path d="M4 5.5h16v11H9.5L5 20v-3.5H4z"/><path d="M8.5 11h.01M12 11h.01M15.5 11h.01"/>',
     help: '<circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.6c0 1.9-2.7 2.4-2.7 4.2m0 2.4h.01"/>',
     close: '<path d="m6 6 12 12M18 6 6 18"/>',
     book: '<path d="M12 6c-3-2-6-2-9-1v13c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zm0 0v13"/>',
@@ -492,7 +493,7 @@
     }
 
     function launcher(inChat) {
-      const control = button(inChat ? '' : 'Ajuda', `imc-guia-launch${inChat ? ' imc-guia-in-chat' : ''}`, () => open(control), 'help');
+      const control = button(inChat ? '' : 'Ajuda', `imc-guia-launch${inChat ? ' imc-guia-in-chat' : ' imc-guia-fab'}`, () => open(control), inChat ? 'help' : 'bubble');
       control.setAttribute('aria-label', inChat ? 'Ajuda nesta conversa' : 'Ajuda: Guia de membros');
       control.setAttribute('aria-haspopup', 'dialog');
       control.setAttribute('aria-controls', dialog.id);
@@ -500,16 +501,20 @@
     }
 
     const mainLauncher = launcher(false);
-    masthead.append(mainLauncher);
+    document.body.append(mainLauncher); // balão de chat no canto, fora das conversas
 
     function chatHeader() {
       return app.querySelector('.cv .ch');
     }
 
+    // O balão só aparece fora das conversas e sobe quando há outro botão flutuante no canto.
     function attachToChat() {
-      const header = chatHeader();
-      if (header && !header.querySelector('.imc-guia-in-chat')) header.append(launcher(true));
+      const inside = !!chatHeader(), loggedIn = nav.childElementCount > 0;
+      mainLauncher.hidden = inside || !loggedIn;
+      const list = typeof V !== 'undefined' && V === 'chat' && C === null, up = app.querySelector('.fab') ? 126 : list ? 70 : 0;
+      mainLauncher.style.setProperty('--imc-up', up + 'px');
     }
+    new MutationObserver(attachToChat).observe(nav, { childList: true });
 
     function open(control) {
       if (dialog.open) return;
