@@ -64,3 +64,6 @@ html.no-tk-in #chatbox .tk{display:none}
 .ev .evm time{font-size:12.5px}
 .ev .evi{max-height:62vh;object-fit:cover;border-radius:14px}
 .ev .evf{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0;padding:10px 0 0;background:none;border:0;border-top:1px solid var(--l)}
+
+/* Conversa: ocupa o ecrã visível (topo a fundo) para a barra de mensagem ficar sempre por baixo */
+.cv{height:auto;bottom:0}
