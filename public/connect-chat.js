@@ -23,7 +23,7 @@
   const request = (key, params = {}) => api('GET', `/chat/${encodeURIComponent(key)}/history?${new URLSearchParams(params)}`);
   const isPinned = key => prefs().pins.includes(String(key));
   const isStar = id => (prefs().stars[scope()] || []).includes(+id);
-  const toolbar = () => `<div class="cc-tools"><button type="button" onclick="ConnectChat.search()" title="Pesquisar no histórico"><span aria-hidden="true">⌕</span> Pesquisar</button><button type="button" onclick="ConnectChat.favourites()"><span aria-hidden="true">☆</span> Favoritas</button><button type="button" id="cc-pin" onclick="ConnectChat.pin()" aria-pressed="${isPinned(C)}">${isPinned(C)?'Desafixar':'Fixar'}</button><span id="cc-typing" role="status"></span></div>`;
+  const toolbar = () => `<div class="cc-tools"><button type="button" onclick="ConnectChat.search()" title="Pesquisar no histórico"><span aria-hidden="true">⌕</span> Pesquisar</button><button type="button" onclick="ConnectChat.favourites()"><span aria-hidden="true">☆</span> Favoritas</button><span id="cc-typing" role="status"></span></div>`;
   const listFilters = () => `<section class="cc-list-tools" aria-label="Filtrar conversas"><input id="cc-list-query" type="search" placeholder="Procurar conversa" aria-label="Procurar conversa" value="${esc(listQuery)}" oninput="ConnectChat.filter(null,this.value)"><div class="cc-filters">${[['all','Todas'],['unread','Não lidas'],['group','Grupos'],['pin','Fixadas']].map(([k,l])=>`<button type="button" data-cc-filter="${k}" aria-pressed="${filter===k}" onclick="ConnectChat.filter('${k}')">${l}</button>`).join('')}</div></section>`;
   function applyFilter(next, query) {
     if (next) filter = next;
@@ -159,11 +159,17 @@
     } catch (e) { results.textContent = e.message; }
   }
   window.ConnectChat = { toolbar, listFilters, filter: applyFilter, merge, olderButton, older, opened, attach, input, restore, draft, isPinned, isStar, search, favourites,
-    pin() {
-      const p = prefs(), k = scope(); if (!validRoom(k)) return;
+    pin(key) {
+      const p = prefs(), k = String(key ?? scope()); if (!validRoom(k)) return;
       const had = isPinned(k); if (had) p.pins = p.pins.filter(x=>x!==k); else p.pins.push(k); save();
-      const b = document.querySelector('#cc-pin'); if (b) { b.textContent = had?'Fixar':'Desafixar'; b.setAttribute('aria-pressed', String(!had)); }
-      toast(had?'Conversa desafixada.':'Conversa fixada neste navegador.');
+      modal.classList.remove('on'); toast(had?'Conversa desafixada.':'Conversa afixada.');
+      if (V === 'chat' && C === null) render();
+    },
+    pinMenu(key, name) {
+      if (!validRoom(String(key))) return;
+      const had = isPinned(key);
+      mbox.innerHTML = `<div class="shx"><div class="grip"></div><h3 style="margin:2px 4px 6px">${esc(name || 'Conversa')}</h3><button class="act" onclick="ConnectChat.pin('${esc(String(key))}')"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3zM12 14v7"/></svg><span>${had ? 'Desafixar conversa' : 'Afixar conversa'}</span></button></div>`;
+      modal.classList.add('on');
     },
     star(id) {
       const p = prefs(), k = scope(), ids = p.stars[k] || [], had = isStar(id);
@@ -176,4 +182,17 @@
   };
   const app = document.getElementById('app');
   new MutationObserver(() => { if (document.querySelector('#cc-list-query')) applyFilter(); }).observe(app,{ childList:true });
+  // Afixar só aparece ao pressionar (sem largar) numa conversa da lista
+  let lpTimer = 0, lpAt = 0, lpX = 0, lpY = 0;
+  const lpStop = () => clearTimeout(lpTimer);
+  app.addEventListener('pointerdown', e => {
+    const row = e.target.closest?.('.ci[data-cc-key]'); if (!row || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    lpX = e.clientX; lpY = e.clientY; lpStop();
+    lpTimer = setTimeout(() => { lpAt = Date.now(); if (navigator.vibrate) navigator.vibrate(12); window.ConnectChat.pinMenu(row.dataset.ccKey, row.dataset.ccName); }, 480);
+  });
+  app.addEventListener('pointermove', e => { if (lpTimer && Math.hypot(e.clientX - lpX, e.clientY - lpY) > 10) lpStop(); });
+  ['pointerup', 'pointercancel', 'pointerleave', 'scroll'].forEach(t => app.addEventListener(t, lpStop, true));
+  addEventListener('scroll', lpStop, { passive: true });
+  app.addEventListener('click', e => { if (Date.now() - lpAt < 700) { e.stopPropagation(); e.preventDefault(); } }, true);
+  app.addEventListener('contextmenu', e => { if (e.target.closest?.('.ci[data-cc-key]')) e.preventDefault(); });
 })();
