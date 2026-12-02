@@ -341,3 +341,24 @@
 .imc-guia-launch.imc-guia-fab:hover { background: color-mix(in srgb, var(--v2, #a3203f) 8%, var(--card, #fff)); }
 .imc-guia-launch.imc-guia-fab:focus-visible { outline-color: var(--v2, #a3203f); }
 body:has(#sv.on) .imc-guia-fab, body:has(#modal.on) .imc-guia-fab { display: none; }
+
+/* Botão de fechar do guia: legível em modo claro e escuro (o cabeçalho é sempre vinho) */
+#imc-guia .imc-guia-top .imc-guia-close {
+  -webkit-appearance: none;
+  appearance: none;
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+  border: 1.5px solid rgba(255, 255, 255, .55);
+  border-radius: 50%;
+  background-color: rgba(255, 255, 255, .18);
+  color: #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .25);
+  transition: background-color .15s, transform .1s;
+}
+#imc-guia .imc-guia-top .imc-guia-close:hover { background-color: rgba(255, 255, 255, .3); }
+#imc-guia .imc-guia-top .imc-guia-close:active { transform: scale(.92); }
+#imc-guia .imc-guia-top .imc-guia-close:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+#imc-guia .imc-guia-top .imc-guia-close .imc-guia-icon { inline-size: 22px; block-size: 22px; color: #fff; }
+#imc-guia .imc-guia-top .imc-guia-close svg { stroke: #fff; stroke-width: 2.6; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .35)); }
+#imc-guia .imc-guia-brand > .imc-guia-icon { color: #fff; background: rgba(255, 255, 255, .18); }
