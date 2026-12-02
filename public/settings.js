@@ -30,7 +30,8 @@
     users: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M16 5a3 3 0 010 6M18 14c2 .6 3 2.5 3 6"/>',
     info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19"/>',
-    zap: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'
+    zap: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+    tick: '<path d="M1.5 13l4 4L13 8M9 14l3 3L21 7"/>'
   };
   const I = n => SVG(ICN[n], 20);
 
@@ -51,6 +52,22 @@
 .scard{padding:16px 14px}.scard .av{width:64px;height:64px;font-size:26px}
 .snote{color:var(--m);font-size:13px;line-height:1.45;margin:6px 8px 0}
 .sdlg input{margin:4px 0 10px}
+.ep-hero{position:relative;text-align:center;background:var(--card);border:1px solid var(--l);border-radius:20px;box-shadow:var(--sh);overflow:hidden;padding:0 16px 18px;margin:0 0 12px}
+.ep-band{height:84px;margin:0 -16px;background:linear-gradient(135deg,#4a0d1c,#7b1230 55%,#a3203f)}
+.ep-photo{position:relative;display:block;width:104px;height:104px;margin:-52px auto 0;cursor:pointer}
+.ep-av{display:grid;place-items:center;width:104px;height:104px;border-radius:50%;overflow:hidden;background:var(--v2);color:#fff;font:800 40px var(--hd,inherit);border:4px solid var(--card);box-shadow:0 6px 16px -6px #0006}.ep-av img{width:100%;height:100%;object-fit:cover;display:block}
+.ep-cam{position:absolute;right:0;bottom:2px;width:34px;height:34px;border-radius:50%;background:var(--v2);color:#fff;display:grid;place-items:center;border:3px solid var(--card)}
+.ep-name{font-weight:800;font-size:20px;margin-top:10px;overflow-wrap:anywhere}.ep-sub{color:var(--m);font-size:13.5px;margin-top:2px}
+.ep-card{background:var(--card);border:1px solid var(--l);border-radius:16px;box-shadow:var(--sh);padding:14px;margin:0 0 12px}
+.ep-f{position:relative;margin:0 0 12px}.ep-f:last-child{margin-bottom:0}.ep-f label{display:block;font-size:12.5px;font-weight:600;color:var(--m);margin:0 0 5px 2px}
+.ep-f input,.ep-f textarea,.ep-f select{width:100%;margin:0;border-radius:12px;padding:11px 12px;background:color-mix(in srgb,var(--v2) 5%,var(--card))}
+.ep-f input:focus,.ep-f textarea:focus,.ep-f select:focus{outline:2px solid color-mix(in srgb,var(--v2) 55%,transparent);outline-offset:1px}
+.ep-c{display:block;text-align:right;color:var(--m);font-size:12px;margin-top:3px}
+.ep-g{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}.ep-g .ep-f{margin:0}
+.ep-t{font-weight:700;margin:0 0 10px}.ep-chips{display:flex;flex-wrap:wrap;gap:8px}
+.ep-chip input{position:absolute;opacity:0;width:0;height:0}.ep-chip span{display:inline-block;padding:7px 13px;border-radius:99px;border:1.5px solid var(--l);color:var(--t);font-size:14px;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
+.ep-chip input:checked+span{background:var(--v2);border-color:var(--v2);color:#fff}.ep-chip input:focus-visible+span{outline:2px solid var(--v2);outline-offset:2px}
+.ep-bar{position:sticky;bottom:calc(86px + env(safe-area-inset-bottom,0px));padding:8px 0 4px;background:linear-gradient(transparent,var(--bg) 40%)}.ep-bar .b{width:100%;padding:13px;font-size:16px;border-radius:14px}
 .noanim *{animation:none!important;transition:none!important}.cb .bb{font-size:var(--bfs,15.5px)}`;
   document.head.appendChild(css);
 
@@ -61,7 +78,7 @@
     if (t === 'light' || t === 'dark') { r.setAttribute('data-theme', t); r.style.colorScheme = t; } else { r.removeAttribute('data-theme'); r.style.colorScheme = ''; }
     const m = document.querySelector('meta[name="color-scheme"]'); if (m) m.content = t === 'auto' ? 'light dark' : t; LSset('theme', t);
   }
-  function applyLocal() { document.documentElement.style.setProperty('--bfs', FS[LS('is_fs', 'm')] || FS.m); document.documentElement.classList.toggle('noanim', LS('is_anim', '0') === '1'); }
+  function applyLocal() { const R = document.documentElement; R.style.setProperty('--bfs', FS[LS('is_fs', 'm')] || FS.m); R.classList.toggle('noanim', LS('is_anim', '0') === '1'); R.classList.toggle('no-tk-in', LS('is_tk_in', '1') === '0'); R.classList.toggle('no-tk-out', LS('is_tk_out', '1') === '0'); }
   applyLocal();
   document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'cm' && LS('is_enter', '1') === '0') { e.preventDefault(); e.stopPropagation(); } }, true);
 
@@ -75,9 +92,11 @@
 
   const PICK = {
     theme: ['Tema', [['auto', 'Automático (como o telemóvel)'], ['light', 'Claro'], ['dark', 'Escuro']]],
-    fs: ['Tamanho da letra', [['s', 'Pequena'], ['m', 'Média'], ['l', 'Grande']]]
+    fs: ['Tamanho da letra', [['s', 'Pequena'], ['m', 'Média'], ['l', 'Grande']]],
+    svis: ['Quem vê os meus estados', [['todos', 'Todos'], ['amigos', 'Só os meus amigos']]]
   };
-  const curOf = k => k === 'theme' ? LS('theme', 'auto') : LS('is_fs', 'm');
+  const prefs = () => ({ status_vis: 'todos', read_receipts: true, status_receipts: true, ...(ME.prefs || {}) });
+  const curOf = k => k === 'theme' ? LS('theme', 'auto') : k === 'svis' ? prefs().status_vis : LS('is_fs', 'm');
   const labelOf = k => { const c = curOf(k), o = PICK[k][1].find(x => String(x[0]) === String(c)); return o ? o[1].replace(' (como o telemóvel)', '') : ''; };
   window.IS_pick = k => {
     const [t, o] = PICK[k], c = String(curOf(k));
@@ -86,10 +105,17 @@
   };
   window.IS_pickSet = (k, v) => {
     modal.classList.remove('on');
-    if (k === 'theme') { applyTheme(v); render(); } else if (k === 'fs') { LSset('is_fs', v); applyLocal(); render(); }
+    if (k === 'theme') { applyTheme(v); render(); } else if (k === 'fs') { LSset('is_fs', v); applyLocal(); render(); } else if (k === 'svis') IS_privSet({ status_vis: v });
   };
   window.IS_ltog = (k, def) => { LSset(k, LS(k, def) === '1' ? '0' : '1'); applyLocal(); render(); };
-  window.IS_set = s => { SS = s; if (s === 'notif') pushState(); render(); window.scrollTo(0, 0); };
+  window.IS_set = s => { SS = s; if (s === 'perfil') EP.foto = null; if (s === 'notif') pushState(); render(); window.scrollTo(0, 0); };
+  // definições guardadas no servidor (recibos de leitura, estados)
+  window.IS_privSet = async patch => {
+    const old = prefs(); ME.prefs = { ...old, ...patch }; render();
+    try { ME.prefs = await api('PUT', '/settings', patch); } catch (e) { ME.prefs = old; toast(e.message || 'Não foi possível guardar.'); }
+    render();
+  };
+  window.IS_privTog = k => IS_privSet({ [k]: !prefs()[k] });
 
   // ---------- ecrãs ----------
   const roleLab = () => ME.owner ? 'Fundador' : ME.role === 'admin' ? 'Administrador' : ME.role === 'direcao' ? 'Direção IMTELC' : ME.role === 'mod' ? 'Moderador' : 'Aluno · ' + ME.classe + 'ª classe';
@@ -97,13 +123,41 @@
   S.home = () => {
     const u = { ...ME, ...(USERS.find(x => x.id === ME.id) || {}) }, staff = ['direcao', 'admin'].includes(ME.role);
     return `<div class="shd"><h2>Configurações</h2></div>
-<div class="sg"><button class="sr scard" onclick="IS_set('perfil')">${avatar({ ...u, id: 0 })}<span class="tx"><b style="font-size:18px">${esc(u.name)}</b><small>${esc(u.bio || 'Toca para editar o perfil')}</small><small>@${esc(ME.username)} · ${esc(roleLab())}</small></span>${chev}</button></div>
-${grp(row('user', 'Conta', 'Perfil e palavra-passe', chev, "IS_set('conta')"), row('chat', 'Conversas', 'Tema, fundo, tamanho da letra', chev, "IS_set('conv')"), row('bell', 'Notificações', 'Alertas neste dispositivo', chev, "IS_set('notif')"), row('db', 'Armazenamento e dados', 'Cache e espaço usado', chev, "IS_set('dados')"))}
+<div class="sg"><div class="sr scard info">${avatar({ ...u, id: 0 })}<span class="tx"><b style="font-size:18px">${esc(u.name)}</b>${u.bio ? `<small>${esc(u.bio)}</small>` : ''}<small>@${esc(ME.username)} · ${esc(roleLab())}</small></span></div></div>
+${grp(row('user', 'Conta', 'Perfil e palavra-passe', chev, "IS_set('conta')"), row('lock', 'Privacidade', 'Recibos de leitura e estados', chev, "IS_set('priv')"), row('chat', 'Conversas', 'Tema, fundo, tiques, tamanho da letra', chev, "IS_set('conv')"), row('bell', 'Notificações', 'Alertas neste dispositivo', chev, "IS_set('notif')"), row('db', 'Armazenamento e dados', 'Cache e espaço usado', chev, "IS_set('dados')"))}
 ${staff ? stl('Gestão') + grp(row('school', 'Painel da Direção', 'Alunos, classes e comunicados', chev, 'IS_open&&IS_open()'), ME.role === 'admin' ? row('shield', 'Administração', 'Utilizadores, denúncias e ajustes', chev, 'IS_adminOpen&&IS_adminOpen()') : '') : ''}
 ${stl('Mais')}${grp(row('users', 'Convidar amigos', 'Partilha o IMTELC Connect', chev, 'share()'), row('help', 'Ajuda e informações', 'Regras, contactos e sobre a app', chev, "IS_set('ajuda')"))}
 ${grp(row('out', 'Terminar sessão', '', '', 'logout()', 'red'))}<p class="snote" style="text-align:center">IMTELC Connect · versão 2.0</p>`;
   };
-  S.perfil = () => `<div class="row" style="margin-bottom:10px"><button class="b s sm" onclick="IS_set('home')">‹ Configurações</button></div>` + _pv(ME.id);
+  const EP = { foto: null };
+  S.perfil = () => {
+    const u = { ...ME, ...(USERS.find(x => x.id === ME.id) || {}) }, dir = ME.role === 'direcao', pic = EP.foto || u.foto;
+    return head('Editar perfil', 'conta') + `<div class="ep-hero"><div class="ep-band"></div><label class="ep-photo" aria-label="Mudar a foto de perfil"><span class="ep-av" id="ep-av">${pic ? `<img src="${esc(pic)}" alt="">` : esc((u.name || '?')[0])}</span><span class="ep-cam">${I('img')}</span><input type="file" id="ef" accept="image/*" hidden onchange="IS_epPhoto(this)"></label><div class="ep-name" id="ep-nm">${esc(u.name)}</div><div class="ep-sub">@${esc(ME.username)} · ${esc(roleLab())}</div></div>
+<div class="ep-card"><div class="ep-f"><label for="en">Nome</label><input id="en" maxlength="60" value="${esc(u.name)}" oninput="IS_epLive(this)"></div><div class="ep-f"><label for="eb">Descrição</label><textarea id="eb" rows="3" maxlength="200" placeholder="Fala um pouco sobre ti" oninput="IS_epCount(this)">${esc(u.bio)}</textarea><small class="ep-c" id="ep-c">${(u.bio || '').length}/200</small></div></div>
+${dir ? '' : `<div class="ep-card"><div class="ep-g"><div class="ep-f"><label for="ec">Classe</label><select id="ec">${opts(CL, u.classe, clab)}</select></div><div class="ep-f"><label for="es">Sala</label><input id="es" maxlength="10" value="${esc(u.sala)}"></div></div><div class="ep-f"><label for="ecu">Curso</label><select id="ecu">${opts(CUR, u.curso)}</select></div><div class="ep-f"><label for="eg">Género</label><select id="eg"><option value="M"${u.genero === 'M' ? ' selected' : ''}>Masculino</option><option value="F"${u.genero === 'F' ? ' selected' : ''}>Feminino</option></select></div></div>
+<div class="ep-card"><div class="ep-t">Como te descreves?</div><div class="ep-chips">${EST.map(e => `<label class="ep-chip"><input type="checkbox" name="est" value="${esc(e)}"${(u.estados || []).includes(e) ? ' checked' : ''}><span>${esc(e)}</span></label>`).join('')}</div></div>`}
+<div class="ep-bar"><button class="b" onclick="IS_epSave()">Guardar alterações</button></div>`;
+  };
+  window.IS_epLive = i => { const n = $$('ep-nm'); if (n) n.textContent = i.value.trim() || ME.name; const a = $$('ep-av'); if (a && !a.querySelector('img')) a.textContent = ((i.value.trim() || ME.name || '?')[0] || '?'); };
+  window.IS_epCount = t => { const c = $$('ep-c'); if (c) c.textContent = t.value.length + '/200'; };
+  window.IS_epPhoto = i => {
+    const f = i.files && i.files[0]; if (!f) return; const r = new FileReader();
+    r.onload = () => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 240; const m = Math.min(im.width, im.height); c.getContext('2d').drawImage(im, (im.width - m) / 2, (im.height - m) / 2, m, m, 0, 0, 240, 240); EP.foto = c.toDataURL('image/jpeg', .82); const a = $$('ep-av'); if (a) a.innerHTML = `<img src="${EP.foto}" alt="">`; }; im.onerror = () => toast('Não consegui abrir a foto.'); im.src = r.result; };
+    r.readAsDataURL(f);
+  };
+  window.IS_epSave = async () => {
+    const name = ($$('en').value || '').trim(); if (!name) return toast('Escreve o teu nome.');
+    const st = !!$$('ec'), b = { name, bio: ($$('eb').value || '').trim(), classe: st ? +$$('ec').value : ME.classe, sala: st ? $$('es').value.trim() : ME.sala, curso: st ? $$('ecu').value : ME.curso, genero: st ? $$('eg').value : ME.genero, estados: st ? checked() : ME.estados };
+    if (EP.foto) b.foto = EP.foto;
+    const btn = document.querySelector('.ep-bar .b'); if (btn) { btn.disabled = true; btn.textContent = 'A guardar…'; }
+    try { ME = (await api('PUT', '/me', b)).me; EP.foto = null; try { USERS = await api('GET', '/users'); } catch (e) {} toast('Perfil guardado ✓'); IS_set('conta'); }
+    catch (e) { toast(e.message || 'Não foi possível guardar.'); if (btn) { btn.disabled = false; btn.textContent = 'Guardar alterações'; } }
+  };
+  S.priv = () => { const p = prefs(); return head('Privacidade', 'home') + stl('Mensagens') +
+    grp(row('tick', 'Recibos de leitura', 'Tiques azuis nas conversas privadas', sw(p.read_receipts), "IS_privTog('read_receipts')")) +
+    '<p class="snote">Se desligares, os outros não sabem quando leste as mensagens e tu também não vês quando leram as tuas. Continuas a ver se foram entregues.</p>' + stl('Estados') +
+    grp(row('eye', 'Quem vê os meus estados', 'Os teus estados de 24 horas', `<span class="val">${labelOf('svis')} ›</span>`, "IS_pick('svis')"), row('users', 'Confirmação de visualização', 'Mostrar quem viu os estados', sw(p.status_receipts), "IS_privTog('status_receipts')")) +
+    '<p class="snote">Se desligares a confirmação, ninguém vê que viste os seus estados e tu também não vês quem viu os teus.</p>'; };
   S.conta = () => head('Conta', 'home') + grp(row('user', 'Editar perfil', 'Nome, descrição, foto, classe', chev, "IS_set('perfil')")) + stl('Dados') +
     grp(infoRow('info', 'Utilizador', '@' + esc(ME.username)), infoRow('shield', 'Função', esc(roleLab()))) + stl('Segurança') +
     grp(row('key', 'Alterar palavra-passe', 'Usa 6 ou mais caracteres', chev, 'IS_pwForm()'));
@@ -111,6 +165,7 @@ ${grp(row('out', 'Terminar sessão', '', '', 'logout()', 'red'))}<p class="snote
     grp(row('palette', 'Tema', 'Claro, escuro ou automático', `<span class="val">${labelOf('theme')} ›</span>`, "IS_pick('theme')"),
       row('img', 'Fundo das conversas', 'Cores, degradês ou uma foto', chev, "window.IS_wpOpen?IS_wpOpen('all'):toast('Indisponível')"),
       row('text', 'Tamanho da letra', 'Nas mensagens', `<span class="val">${labelOf('fs')} ›</span>`, "IS_pick('fs')")) +
+    stl('Tiques das mensagens') + grp(ltog('tick', 'Dentro das conversas', 'Mostra ✓ e ✓✓ nas mensagens que enviaste', 'is_tk_in', '1'), ltog('tick', 'Na lista de conversas', 'Mostra o estado da última mensagem enviada', 'is_tk_out', '1')) +
     stl('Teclado') + grp(ltog('send', 'Enter envia a mensagem', 'Se desligares, o Enter muda de linha e envias com o botão', 'is_enter', '1')) +
     stl('Acessibilidade') + grp(ltog('zap', 'Reduzir animações', 'Menos movimento no ecrã', 'is_anim', '0'));
   S.notif = () => head('Notificações', 'home') + stl('Neste dispositivo') +
@@ -147,7 +202,7 @@ ${grp(row('out', 'Terminar sessão', '', '', 'logout()', 'red'))}<p class="snote
   };
   window.IS_clearCache = async () => { try { if (window.caches) await Promise.all((await caches.keys()).map(k => caches.delete(k))); toast('Cache limpa ✓'); } catch (e) { toast('Não foi possível limpar.'); } };
   window.IS_unhide = () => { LSdel('hid'); try { HID = []; } catch (e) {} toast('Mensagens voltaram a aparecer'); render(); };
-  window.IS_resetLocal = () => { if (!confirm('Repor tema, fundo, letra e teclado deste dispositivo?')) return; ['theme', 'wp', 'is_fs', 'is_enter', 'is_anim'].forEach(LSdel); applyTheme('auto'); applyLocal(); toast('Definições repostas'); render(); };
+  window.IS_resetLocal = () => { if (!confirm('Repor tema, fundo, letra e teclado deste dispositivo?')) return; ['theme', 'wp', 'is_fs', 'is_enter', 'is_anim', 'is_tk_in', 'is_tk_out'].forEach(LSdel); applyTheme('auto'); applyLocal(); toast('Definições repostas'); render(); };
   window.IS_help = () => { const l = USERS.filter(u => ['direcao', 'admin'].includes(u.role) && u.id !== ME.id); sheet(`<h3 style="margin:2px 4px 8px">Falar com a direção</h3>${l.map(u => `<div class="fr" onclick="modal.classList.remove('on');openChat(${u.id})">${avatar({ ...u, id: 0 })}<div class="cx"><b>${esc(u.name)}</b><div class="pv">${esc(u.role === 'admin' ? 'Administrador' : ((u.estados || [])[1] || 'Direção IMTELC'))}</div></div></div>`).join('') || '<p class="em">Ainda não há contactos da direção.</p>'}`); };
   window.IS_bug = () => { const a = USERS.find(u => u.owner) || USERS.find(u => u.role === 'admin' && u.id !== ME.id); if (!a) return toast('Sem administrador disponível.'); openChat(a.id); setTimeout(() => { const i = $$('cm'); if (i) { i.value = 'Problema na app: '; i.dispatchEvent(new Event('input', { bubbles: true })); i.focus(); } }, 80); };
   window.IS_rules = () => sheet(`<h3 style="margin:2px 4px 8px">Regras da comunidade</h3><div class="snote" style="font-size:14.5px;color:var(--t);margin:0 6px 8px"><p>• Respeita todos. Sem insultos, bullying ou assédio.</p><p>• Não faças spam nem publicidade.</p><p>• Não partilhes dados pessoais de outras pessoas.</p><p>• Conteúdo impróprio é proibido.</p><p>• A direção pode avisar, castigar, suspender ou banir contas que não cumpram estas regras.</p></div>`);
