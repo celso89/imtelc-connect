@@ -494,7 +494,7 @@
     }
 
     function launcher(inChat) {
-      const control = button(inChat ? '' : 'Ajuda', `imc-guia-launch${inChat ? ' imc-guia-in-chat' : ' imc-guia-fab'}`, () => open(control), inChat ? 'help' : 'bubble');
+      const control = button(inChat ? '' : 'Ajuda', `imc-guia-launch${inChat ? ' imc-guia-in-chat' : ' imc-guia-fab'}`, () => open(control), inChat ? 'help' : 'assistant');
       control.setAttribute('aria-label', inChat ? 'Ajuda nesta conversa' : 'Ajuda: Guia de membros');
       control.setAttribute('aria-haspopup', 'dialog');
       control.setAttribute('aria-controls', dialog.id);
