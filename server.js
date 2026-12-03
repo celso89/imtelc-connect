@@ -16,7 +16,7 @@ for (const s of [
  `CREATE TABLE IF NOT EXISTS status_views(status_id bigint,user_id int,PRIMARY KEY(status_id,user_id))`,
  // CORREÇÃO: se status_views já existia com outra estrutura (sem user_id), recria-a. Só perde o registo de "quem viu".
  `DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='status_views' AND column_name='user_id') THEN DROP TABLE status_views; CREATE TABLE status_views(status_id bigint,user_id int,PRIMARY KEY(status_id,user_id)); END IF; END $$`,
- `CREATE TABLE IF NOT EXISTS media(id bigserial PRIMARY KEY,user_id int,mime text,data bytea,created_at timestamptz DEFAULT now(),expires_at timestamptz DEFAULT now()+interval '48 hours')`,
+ `CREATE TABLE IF NOT EXISTS media(id bigserial PRIMARY KEY,user_id int,mime text,data bytea,created_at timestamptz DEFAULT now(),expires_at timestamptz DEFAULT now()+interval '24 hours')`,
  `CREATE TABLE IF NOT EXISTS groups(id serial PRIMARY KEY,name text,description text DEFAULT '',photo text,kind text DEFAULT 'grupo',owner_id int,created_at timestamptz DEFAULT now())`,
  `ALTER TABLE groups ADD COLUMN IF NOT EXISTS description text DEFAULT ''`, `ALTER TABLE groups ADD COLUMN IF NOT EXISTS photo text`,
  `CREATE TABLE IF NOT EXISTS stickers(id bigserial PRIMARY KEY,user_id int,image text,created_at timestamptz DEFAULT now())`,
@@ -47,7 +47,7 @@ for (const s of [
 ]) { try { await q(s); } catch (e) { console.error('migração:', e.message); } }
 await q(`UPDATE users SET role='admin' WHERE lower(name)=$1 AND role<>'admin'`, [OWNER]); // Celso Martinho = fundador + admin
 })();
-const purge = () => Promise.all([q('DELETE FROM media WHERE expires_at<now()'), q('DELETE FROM statuses WHERE expires_at<now()'), q(`DELETE FROM reactions WHERE (kind='status' AND target_id NOT IN (SELECT id FROM statuses)) OR (kind='dm' AND target_id NOT IN (SELECT id FROM dms)) OR (kind='msg' AND target_id NOT IN (SELECT id FROM messages)) OR (kind='grp' AND target_id NOT IN (SELECT id FROM group_msgs))`)]).catch(console.error); purge(); setInterval(purge, 36e5); // áudios apagados após 48 h
+const purge = () => Promise.all([q('DELETE FROM media WHERE expires_at<now()'), q('DELETE FROM statuses WHERE expires_at<now()'), q(`DELETE FROM reactions WHERE (kind='status' AND target_id NOT IN (SELECT id FROM statuses)) OR (kind='dm' AND target_id NOT IN (SELECT id FROM dms)) OR (kind='msg' AND target_id NOT IN (SELECT id FROM messages)) OR (kind='grp' AND target_id NOT IN (SELECT id FROM group_msgs))`)]).catch(console.error); purge(); setInterval(purge, 36e5); // áudios apagados após 24 h
 
 const app = express(), srv = http.createServer(app), io = new Server(srv, { maxHttpBufferSize: 1e5, pingInterval: 10000, pingTimeout: 8000 });
 app.set('trust proxy', 1); try { app.use(require('compression')()); } catch (e) { /* opcional: npm i compression */ } app.use(express.json({ limit: '3mb' })); app.get('/health', (rq, rs) => rs.send('ok'));
@@ -205,10 +205,10 @@ const delMsg = admin => wrap(async (rq, rs) => {
 });
 app.delete('/api/message/:id', auth, delMsg(false));
 const media = require('./lib/media')(q);
-// ---- Áudio (máx. 1 min no cliente, ~900 KB no servidor, apagado após 48 h) ----
+// ---- Áudio (máx. 1 min no cliente, ~900 KB no servidor, apagado após 24 h) ----
 app.post('/api/audio', auth, express.raw({ type: 'audio/*', limit: '900kb' }), wrap(async (rq, rs) => {
   if (!active(rq, rs)) return; if (!Buffer.isBuffer(rq.body) || !rq.body.length) return err(rs, 400, 'Áudio vazio.');
-  const [m] = await q('INSERT INTO media(user_id,mime,data) VALUES($1,$2,$3) RETURNING id', [rq.u.id, rq.headers['content-type'].split(';')[0], rq.body]); rs.json({ id: m.id });
+  const [m] = await q('INSERT INTO media(user_id,mime,data,expires_at) VALUES($1,$2,$3,now()+interval \'24 hours\') RETURNING id', [rq.u.id, rq.headers['content-type'].split(';')[0], rq.body]); rs.json({ id: m.id });
 }));
 app.get('/api/audio/:id', auth, wrap(async (rq, rs) => {
   const [m] = /^\d+$/.test(rq.params.id) ? [await media.get(+rq.params.id, rq.u.id, true)] : []; if (!m) return rs.status(404).end();
