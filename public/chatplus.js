@@ -127,7 +127,23 @@
       sp.onclick = ev => { ev.stopPropagation(); IS_sWho(s.id); }; f.appendChild(sp);
     } else {
       const mine = (RX.status[s.id] || []).find(i => i.user_id === ME.id);
-      f.innerHTML = `<div class="svrb">${EMO.map(e => `<button class="${mine && mine.emoji === e ? 'on' : ''}" onclick="event.stopPropagation();IS_sreact(${s.id},'${e}')">${e}</button>`).join('')}</div>`;
+      f.innerHTML = `<div class="svcol"><div class="svrp"><input id="svin" type="text" maxlength="200" placeholder="Responder ao estado…" autocomplete="off"><button id="svsend" type="button" aria-label="Enviar resposta">➤</button></div><div class="svrb">${EMO.map(e => `<button class="${mine && mine.emoji === e ? 'on' : ''}" onclick="event.stopPropagation();IS_sreact(${s.id},'${e}')">${e}</button>`).join('')}</div></div>`;
+      const inp = f.querySelector('#svin'), btn = f.querySelector('#svsend');
+      if (inp && btn) {
+        inp.onclick = btn.onclick0 = ev => ev.stopPropagation();
+        inp.onfocus = () => { if (SVW) SVW.paused = true; };
+        inp.onblur = () => { setTimeout(() => { if (SVW && !inp.value.trim() && document.activeElement !== inp) SVW.paused = false; }, 200); };
+        const send = async ev => {
+          if (ev) { ev.stopPropagation(); ev.preventDefault(); }
+          const txt = inp.value.trim(); if (!txt || inp.dataset.busy) return; inp.dataset.busy = '1';
+          const pv = s.kind === 'foto' ? '📷 ' + (s.text ? String(s.text).slice(0, 40) : 'foto') : String(s.text || '').slice(0, 40);
+          const body = ('↩️ Estado “' + pv + '”: ' + txt).slice(0, 300);
+          try { await api('POST', '/dm/' + cur.uid, { body }); inp.value = ''; inp.blur(); toast('Resposta enviada'); if (SVW) SVW.paused = false; }
+          catch (e) { toast(e.message || 'Não foi possível enviar.'); }
+          delete inp.dataset.busy;
+        };
+        btn.onclick = send; inp.onkeydown = ev => { ev.stopPropagation(); if (ev.key === 'Enter') send(ev); };
+      }
     }
   }
   try {
