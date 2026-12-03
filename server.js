@@ -5,7 +5,7 @@ const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, ssl: { re
 const q = async (s, a = []) => (await pool.query(s, a)).rows;
 // ---- Notificações push (chegam mesmo com o site fechado) ----
 let wp = null; try { wp = require('web-push'); wp.setVapidDetails(process.env.VAPID_SUBJECT || 'mailto:celsomartinho.008@gmail.com', process.env.VAPID_PUBLIC, process.env.VAPID_PRIVATE); } catch (e) { console.error('push desligado:', e.message); wp = null; }
-const preview = b => /^🎤audio:/.test(b) ? '🎤 Mensagem de voz' : /^::stk:/.test(b) ? '🖼️ Sticker' : String(b).slice(0, 100);
+const preview = b => { const r = /^↩️ Estado (?:\d+ (?:foto|txt) )?“[^”]*”: ([\s\S]*)$/.exec(String(b)); return r ? '↩️ Respondeu ao teu estado: ' + r[1].slice(0, 80) : pv0(b); }, pv0 = b => /^🎤audio:/.test(b) ? '🎤 Mensagem de voz' : /^::stk:/.test(b) ? '🖼️ Sticker' : String(b).slice(0, 100);
 const push = async (ids, p) => { if (!wp || !ids.length) return; try { const subs = await q('SELECT id,endpoint,p256dh,auth FROM push_subs WHERE user_id=ANY($1::int[])', [ids]), data = JSON.stringify(p);
   await Promise.all(subs.map(x => wp.sendNotification({ endpoint: x.endpoint, keys: { p256dh: x.p256dh, auth: x.auth } }, data, { TTL: 86400 }).catch(e => { if ([404, 410].includes(e.statusCode)) return q('DELETE FROM push_subs WHERE id=$1', [x.id]); console.error('push:', e.statusCode || e.message); }))); } catch (e) { console.error('push:', e.message); } };
 // ---- Base de dados: só ADICIONA (não mexe em users, messages, dms, friendships, likes) ----
