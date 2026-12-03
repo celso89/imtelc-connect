@@ -80,7 +80,7 @@ ${me ? '' : act(`modal.classList.remove('on');openChat(${id})`, 'reply', 'Enviar
   // ---------- responder no privado a partir de uma mensagem do grupo ----------
   window.IS_pm = (uid, mid) => {
     const m = itemsAll().find(x => +x.id === +mid); modal.classList.remove('on');
-    const body = m ? String(m.body) : '', snip = /^🎤audio:/.test(body) ? '🎤 áudio' : /^::stk:/.test(body) ? 'sticker' : /^↩️ Estado /.test(body) ? body.replace(/^↩️ Estado (?:\d+ (?:foto|txt) )?“[^”]*”: /, '↩️ ').slice(0, 40) : body.slice(0, 40) + (body.length > 40 ? '…' : '');
+    const body = m ? String(m.body) : '', snip = /^🎤audio:/.test(body) ? '🎤 áudio' : /^::stk:/.test(body) ? 'sticker' : /^↩️ Estado /.test(body) ? body.replace(/^↩️ Estado (?:\d+ (?:foto|txt) )?“([^”]*)”: /, '“$1” · ').slice(0, 40) : body.slice(0, 40) + (body.length > 40 ? '…' : '');
     openChat(uid); setTimeout(() => { const i = $$('cm'); if (i) { i.value = 'Re: «' + snip + '» '; skip = true; i.dispatchEvent(new Event('input', { bubbles: true })); i.focus(); } }, 60);
   };
   try {
