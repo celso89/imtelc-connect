@@ -127,7 +127,7 @@
       sp.onclick = ev => { ev.stopPropagation(); IS_sWho(s.id); }; f.appendChild(sp);
     } else {
       const mine = (RX.status[s.id] || []).find(i => i.user_id === ME.id);
-      f.innerHTML = `<div class="svcol"><div class="svrp"><input id="svin" type="text" maxlength="200" placeholder="Responder ao estado…" autocomplete="off"><button id="svsend" type="button" aria-label="Enviar resposta"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M3.4 20.4 21 12 3.4 3.6 3.3 10l12.7 2-12.7 2z" fill="currentColor"/></svg></button></div><div class="svrb">${EMO.map(e => `<button class="${mine && mine.emoji === e ? 'on' : ''}" onclick="event.stopPropagation();IS_sreact(${s.id},'${e}')">${e}</button>`).join('')}</div></div>`;
+      f.innerHTML = `<div class="svcol"><div class="svrp"><input id="svin" type="text" maxlength="160" placeholder="Responder ao estado…" autocomplete="off"><button id="svsend" type="button" aria-label="Enviar resposta"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M3.4 20.4 21 12 3.4 3.6 3.3 10l12.7 2-12.7 2z" fill="currentColor"/></svg></button></div><div class="svrb">${EMO.map(e => `<button class="${mine && mine.emoji === e ? 'on' : ''}" onclick="event.stopPropagation();IS_sreact(${s.id},'${e}')">${e}</button>`).join('')}</div></div>`;
       const inp = f.querySelector('#svin'), btn = f.querySelector('#svsend');
       if (inp && btn) {
         inp.onclick = btn.onclick0 = ev => ev.stopPropagation();
@@ -136,7 +136,7 @@
         const send = async ev => {
           if (ev) { ev.stopPropagation(); ev.preventDefault(); }
           const txt = inp.value.trim(); if (!txt || inp.dataset.busy) return; inp.dataset.busy = '1';
-          const pv = (s.kind === 'foto' ? String(s.text || '') : String(s.text || '')).replace(/[”“\n]/g, ' ').trim().slice(0, 40);
+          const pv = (s.kind === 'foto' ? String(s.text || '') : String(s.text || '')).replace(/[”“\n]/g, ' ').trim().slice(0, 80);
           const body = ('↩️ Estado ' + s.id + ' ' + (s.kind === 'foto' ? 'foto' : 'txt') + ' “' + pv + '”: ' + txt).slice(0, 300);
           try { await api('POST', '/dm/' + cur.uid, { body }); inp.value = ''; btn.disabled = true; inp.blur(); toast('Resposta enviada'); if (SVW) SVW.paused = false; }
           catch (e) { toast(e.message || 'Não foi possível enviar.'); }
