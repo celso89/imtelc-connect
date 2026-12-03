@@ -115,7 +115,7 @@
     rows.forEach(m => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'cc-result';
       const label = document.createElement('b'); label.textContent = `${who(m)} · ${dayLab(m.t)} · ${hm(m.t)}`;
-      const text = document.createElement('span'); text.textContent = /^🎤audio:/.test(m.body) ? 'Mensagem de voz' : /^::stk:/.test(m.body) ? 'Sticker' : (/^↩️ Estado /.test(m.body) ? m.body.replace(/^↩️ Estado (?:\d+ (?:foto|txt) )?“[^”]*”: /, '↩️ ') : m.body);
+      const text = document.createElement('span'); text.textContent = /^🎤audio:/.test(m.body) ? 'Mensagem de voz' : /^::stk:/.test(m.body) ? 'Sticker' : (/^↩️ Estado /.test(m.body) ? m.body.replace(/^↩️ Estado (?:\d+ (?:foto|txt) )?“([^”]*)”: /, '“$1” · ') : m.body);
       b.append(label, text); b.onclick = () => {
         if (scope() !== key) return;
         const visible = document.getElementById('m'+m.id);
