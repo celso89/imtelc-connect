@@ -179,13 +179,32 @@
     }));
   }
 
+
+  /* ---------- Partilhar / QR / Instalar nas Configurações ---------- */
+  const qrSvg = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="6" height="6" rx="1"/><rect x="14.5" y="3.5" width="6" height="6" rx="1"/><rect x="3.5" y="14.5" width="6" height="6" rx="1"/><path d="M14.5 14.5h2.5v2.5M20.5 14.5v.01M14.5 20.5h2.5M20.5 17v3.5"/></svg>';
+  const dlSvg = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg>';
+  const chev = '<span class="ch2" aria-hidden="true" style="margin-left:auto;color:var(--m)">›</span>';
+  function settingsExtra() {
+    if (typeof V === 'undefined' || V !== 'perfil' || $q('#pro-share')) return;
+    const h = $q('#app .shd h2');
+    if (!h || h.textContent.trim() !== 'Configurações') return;
+    const first = $q('#app .sg');
+    if (!first) return;
+    const can = safe(() => !!DP);
+    const row = (id, ic, t, sub, on) => `<button class="sr" id="${id}" onclick="${on}"><span class="ic">${ic}</span><span class="tx"><b>${t}</b><small>${sub}</small></span>${chev}</button>`;
+    const g = document.createElement('div');
+    g.className = 'sg'; g.id = 'pro-share';
+    g.innerHTML = row('pro-qr', qrSvg, 'Partilhar e QR code', 'Link e QR para convidar', 'share()') + (can ? row('pro-inst', dlSvg, 'Instalar aplicação', 'Adicionar ao ecrã inicial', 'inst();this.remove()') : '');
+    first.after(g);
+  }
+
   /* ---------- Observadores ---------- */
   let raf = 0;
   const app = document.getElementById('app');
   if (app) {
     new MutationObserver(() => {
       if (raf) return;
-      raf = requestAnimationFrame(() => { raf = 0; scan(); drawTyp(); });
+      raf = requestAnimationFrame(() => { raf = 0; scan(); drawTyp(); settingsExtra(); });
     }).observe(app, { childList: true, subtree: true });
   }
   document.addEventListener('scroll', (e) => { if (e.target && e.target.id === 'chatbox') paintDown(); }, true);
