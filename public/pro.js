@@ -350,6 +350,7 @@
     voCheck(ids);
   }
   function paintList() {
+    document.querySelectorAll('#chatbox .qt, .rpb .rx span').forEach((p) => { if (p.textContent.indexOf('🔒1x:') > -1) p.innerHTML = p.innerHTML.replace(/🔒1x:\d+/, SV(ONCE, 14).replace('<svg', '<svg class="vo-s"') + ' Visualização única'); });
     document.querySelectorAll('.ci .pv').forEach((p) => { if (p.textContent.indexOf('🔒1x:') > -1) p.innerHTML = p.innerHTML.replace(/🔒1x:\d+/, SV(ONCE, 14).replace('<svg', '<svg class="vo-s"') + ' Visualização única'); });
   }
   window.PRO_voOpen = async function (id) {
@@ -450,6 +451,66 @@
       req.map((u) => `<div class="fq-r"><div class="fq-p" onclick="go('perfil',${u.id})">${avatar({ ...u, id: 0 })}<span><b>${E(u.name)}</b><small>${u.classe ? u.classe + 'ª classe' : ''}${u.curso ? ' · ' + E(u.curso) : ''}${false ? ' · ' + u.classe + 'ª' : ''}</small></span></div><div class="fq-a"><button type="button" class="fq-no" aria-label="Recusar pedido de ${E(u.name)}" onclick="reject(${u.id})">${no}</button><button type="button" class="fq-ok" onclick="friend(${u.id})">${ok}<span>Aceitar</span></button></div></div>`).join('');
   }
 
+
+  /* ======================================================================
+     Aparência: tema (original · branco · preto · preto e branco) e fonte
+     ====================================================================== */
+  const PT = [
+    ['orig', 'Original', 'Vinho e creme, como era', ['#fbf6f2', '#ffffff', '#a3203f']],
+    ['white', 'Branco', 'Fundo branco, limpo', ['#ffffff', '#f4f4f5', '#a3203f']],
+    ['black', 'Preto', 'Fundo preto puro', ['#000000', '#141414', '#e08aa0']],
+    ['bw', 'Preto e branco', 'Só tons de cinzento', ['#f2f2f2', '#ffffff', '#1a1a1a']],
+  ];
+  const PF = [
+    ['orig', 'Original', ''],
+    ['sys', 'Sistema', 'system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif'],
+    ['mod', 'Moderna', '"Poppins",system-ui,sans-serif', 'Poppins:wght@400;500;600;700'],
+    ['rnd', 'Arredondada', '"Nunito",system-ui,sans-serif', 'Nunito:wght@400;600;700;800'],
+    ['ser', 'Serifada', '"Lora",Georgia,"Times New Roman",serif', 'Lora:wght@400;500;600;700'],
+    ['mono', 'Técnica', 'ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace'],
+  ];
+  const lsg = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
+  const lss = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  function applyLook() {
+    const r = document.documentElement, pt = lsg('pro-pt', 'orig'), pf = lsg('pro-pf', 'orig');
+    if (pt === 'orig') r.removeAttribute('data-pt'); else r.setAttribute('data-pt', pt);
+    const has = !!lsg('pro-pt', '');
+    const lg = !has ? null : pt === 'black' ? 'dark' : (pt === 'white' || pt === 'bw') ? 'light' : 'auto';
+    if (lg) lss('theme', lg);
+    if (!lg) { /* mantém o tema anterior */ } else if (lg === 'auto') { r.removeAttribute('data-theme'); r.style.colorScheme = ''; } else { r.setAttribute('data-theme', lg); r.style.colorScheme = lg; }
+    const f = PF.find((x) => x[0] === pf) || PF[0];
+    if (f[0] === 'orig') { r.removeAttribute('data-pf'); r.style.removeProperty('--ff'); } else {
+      r.setAttribute('data-pf', f[0]); r.style.setProperty('--ff', f[2]);
+      if (f[3] && !document.getElementById('pf-' + f[0])) { const l = document.createElement('link'); l.id = 'pf-' + f[0]; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=' + f[3] + '&display=swap'; document.head.appendChild(l); }
+    }
+    const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = pt === 'black' ? '#000000' : pt === 'bw' ? '#1a1a1a' : '#7b1230';
+  }
+  window.PRO_look = function () {
+    const pt = lsg('pro-pt', 'orig'), pf = lsg('pro-pf', 'orig');
+    const sw = PT.map(([k, n, d, c]) => `<button type="button" class="lk-th${pt === k ? ' on' : ''}" onclick="PRO_setPt('${k}')" aria-pressed="${pt === k}"><span class="lk-pv" style="background:${c[0]}"><i style="background:${c[1]}"></i><i style="background:${c[1]};width:55%"></i><em style="background:${c[2]}"></em></span><b>${n}</b><small>${d}</small></button>`).join('');
+    const fs = PF.map(([k, n, ff]) => `<button type="button" class="lk-fr${pf === k ? ' on' : ''}" onclick="PRO_setPf('${k}')" aria-pressed="${pf === k}"><span class="lk-aa" style="${ff ? 'font-family:' + ff : ''}">Aa</span><span class="lk-fn" style="${ff ? 'font-family:' + ff : ''}"><b>${n}</b><small>Olá, tudo bem? 0123456789</small></span>${pf === k ? SV('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 20) : ''}</button>`).join('');
+    mbox.innerHTML = `<div class="shx"><div class="grip"></div><h3 class="om-t">Aparência</h3><div class="lk-k">Tema</div><div class="lk-g">${sw}</div><div class="lk-k">Fonte</div><div class="lk-fl">${fs}</div></div>`;
+    modal.classList.add('on');
+  };
+  window.PRO_setPt = (k) => { lss('pro-pt', k); applyLook(); PRO_look(); };
+  window.PRO_setPf = (k) => { lss('pro-pf', k); applyLook(); PRO_look(); };
+  function lookRows() {
+    document.querySelectorAll('#app button.sr[onclick="IS_pick(\'theme\')"]').forEach((b) => {
+      b.setAttribute('onclick', 'PRO_look()');
+      const sub = b.querySelector('small'); if (sub) sub.textContent = 'Tema e fonte';
+      const v = b.querySelector('.val'); if (v) v.textContent = (PT.find((x) => x[0] === lsg('pro-pt', 'orig')) || PT[0])[1] + ' ›';
+    });
+    if (typeof V !== 'undefined' && V === 'perfil' && !document.getElementById('pro-look')) {
+      const h = $q('#app .shd h2'); const sh = document.getElementById('pro-share');
+      if (h && h.textContent.trim() === 'Configurações' && sh) {
+        const g = document.createElement('div'); g.className = 'sg'; g.id = 'pro-look';
+        g.innerHTML = `<button class="sr" onclick="PRO_look()"><span class="ic">${SV('<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17M12 3.5a8.5 8.5 0 010 17" fill="currentColor" stroke="none"/>', 20)}</span><span class="tx"><b>Aparência</b><small>Tema e fonte</small></span>${chev}</button>`;
+        sh.after(g);
+      }
+    }
+  }
+  applyLook();
+
   function pinMarks() {
     const b = box(); if (!b) return; const l = pmList(); if (!l.length) return;
     const set = new Set(l.map((x) => +x.id));
@@ -462,7 +523,7 @@
   if (app) {
     new MutationObserver(() => {
       if (raf) return;
-      raf = requestAnimationFrame(() => { raf = 0; scan(); drawTyp(); settingsExtra(); voButton(); voPaint(); links(); friendReq(); pinMarks(); paintList(); });
+      raf = requestAnimationFrame(() => { raf = 0; scan(); drawTyp(); settingsExtra(); voButton(); voPaint(); links(); friendReq(); lookRows(); pinMarks(); paintList(); });
     }).observe(app, { childList: true, subtree: true });
   }
   document.addEventListener('scroll', (e) => { if (e.target && e.target.id === 'chatbox') paintDown(); }, true);
