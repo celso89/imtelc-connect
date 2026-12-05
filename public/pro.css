@@ -339,3 +339,25 @@ input:not([type=checkbox]):not([type=radio]), select, textarea { background: col
     radial-gradient(60% 44% at 20% 98%, rgba(123, 18, 48, .32), transparent 70%),
     radial-gradient(40% 30% at 85% 88%, rgba(255, 180, 140, .36), transparent 70%); }
 .au-card input:not([type=checkbox]), .au-card select, #app input:not([type=checkbox]):not([type=radio]):not(#cm), #app select { background: color-mix(in srgb, var(--card) 78%, transparent) !important; border: 1px solid color-mix(in srgb, var(--v2) 24%, transparent) !important; }
+
+/* ---------- Pedidos de amizade ---------- */
+.card.fq { padding: 0; overflow: hidden; margin-bottom: 14px; }
+.fq-h { display: flex; align-items: center; gap: 12px; padding: 14px 14px 12px; background: linear-gradient(135deg, color-mix(in srgb, var(--v2) 16%, transparent), transparent 70%); border-bottom: 1px solid var(--gl-b); }
+.fq-i { width: 38px; height: 38px; flex: none; border-radius: 12px; display: grid; place-items: center; color: #fff; background: linear-gradient(160deg, var(--v2), var(--v)); box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .4); }
+.fq-h > div { flex: 1; min-width: 0; }
+.fq-h b { display: block; font-size: 15px; }
+.fq-h small { display: block; font: 11px var(--mono); color: var(--m); letter-spacing: .02em; margin-top: 2px; }
+.fq-n { min-width: 26px; height: 26px; padding: 0 8px; border-radius: 99px; display: grid; place-items: center; background: var(--v2); color: #fff; font: 700 12px var(--mono); }
+.fq-r { display: flex; align-items: center; gap: 10px; padding: 12px 14px; }
+.fq-r + .fq-r { border-top: 1px solid color-mix(in srgb, var(--gl-b) 70%, transparent); }
+.fq-p { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; cursor: pointer; }
+.fq-p .av { width: 46px; height: 46px; flex: none; }
+.fq-p span { min-width: 0; }
+.fq-p b { display: block; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fq-p small { display: block; font: 11px var(--mono); color: var(--m); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+.fq-a { display: flex; gap: 8px; flex: none; }
+.fq-a button { height: 40px; border-radius: 12px; border: 1px solid var(--gl-b); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font: 700 13px Figtree, system-ui, sans-serif; transition: transform .1s; }
+.fq-a button:active { transform: scale(.94); }
+.fq-no { width: 40px; background: var(--gl); color: var(--m); }
+.fq-ok { padding: 0 14px; color: #fff; border-color: rgba(255, 255, 255, .22) !important; background: linear-gradient(160deg, var(--v2), var(--v)); box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .4), 0 6px 14px -8px rgba(123, 18, 48, .7); }
+.chip { border-radius: 99px; font: 600 11px var(--mono); letter-spacing: .03em; }
