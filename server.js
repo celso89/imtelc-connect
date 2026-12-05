@@ -360,6 +360,10 @@ io.on('connection', async s => {
   q('UPDATE dms SET delivered_at=now() WHERE to_id=$1 AND delivered_at IS NULL RETURNING id,from_id', [s.u.id]).then(r => { const by = {}; r.forEach(x => (by[x.from_id] = by[x.from_id] || []).push(x.id)); Object.entries(by).forEach(([f, ids]) => io.to('u' + f).emit('dmdelivered', { to: s.u.id, ids })); }).catch(console.error);
   let last = 0; s.on('msg', async x => { try { if (Date.now() - last < 600) return; last = Date.now(); const [u] = await q('SELECT status FROM users WHERE id=$1', [s.u.id]); if (u.status !== 'ativo') return s.emit('blocked'); const o = x && typeof x === 'object' ? x : { body: x }, b = String(o.body || '').trim().slice(0, 300); if (!b || !(await media.canSend(b, s.u.id))) return;
     const [m] = await q('INSERT INTO messages(user_id,body,reply_to,fwd) VALUES($1,$2,$3,$4) RETURNING id,user_id,body,created_at,reply_to,edited,fwd', [s.u.id, b, rid(o.reply_to), !!o.fwd]); io.emit('msg', { ...m, name: s.u.name }); q('SELECT DISTINCT user_id FROM push_subs WHERE user_id<>$1', [s.u.id]).then(r => push(r.map(x => x.user_id), { title: 'Chat geral · ' + s.u.name, body: preview(b), tag: 'chat' })).catch(console.error); } catch (e) { console.error(e); } });
+  let lt = 0; s.on('typing', x => { try { const now = Date.now(); if (now - lt < 1200) return; lt = now; const r = String(x && x.room || ''), me = s.u.id;
+    if (r === 'g') s.broadcast.emit('typing', { room: 'g', uid: me });
+    else if (/^G\d+$/.test(r)) { if (s.rooms.has('grp' + r.slice(1))) s.to('grp' + r.slice(1)).emit('typing', { room: r, uid: me }); }
+    else if (/^\d+$/.test(r) && +r !== me) io.to('u' + r).emit('typing', { room: String(me), uid: me }); } catch (e) {} });
   s.on('disconnect', online);
 });
 // Junta o push ao service worker e à página existentes, sem mexer nos teus ficheiros em public/
