@@ -210,6 +210,39 @@ app.post('/api/audio', auth, express.raw({ type: 'audio/*', limit: '900kb' }), w
   if (!active(rq, rs)) return; if (!Buffer.isBuffer(rq.body) || !rq.body.length) return err(rs, 400, 'Áudio vazio.');
   const [m] = await q('INSERT INTO media(user_id,mime,data,expires_at) VALUES($1,$2,$3,now()+interval \'24 hours\') RETURNING id', [rq.u.id, rq.headers['content-type'].split(';')[0], rq.body]); rs.json({ id: m.id });
 }));
+// ---- Pré-visualização de links (Open Graph) ----
+const lkCache = new Map();
+const lkPriv = ip => /^(0\.|10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|22[4-9]\.|2[3-5]\d\.)/.test(ip) || /^(::1?|fc|fd|fe[89ab]|::ffff:(0|10|127|169\.254|192\.168|172\.(1[6-9]|2\d|3[01]))[.:])/i.test(ip);
+const lkSafe = async h => { try { const r = await require('dns').promises.lookup(h, { all: true }); return r.length > 0 && !r.some(x => lkPriv(x.address)); } catch (e) { return false; } };
+const lkDec = t => String(t || '').replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos|nbsp);/gi, (m, c) => { c = c.toLowerCase(); if (c === 'amp') return '&'; if (c === 'lt') return '<'; if (c === 'gt') return '>'; if (c === 'quot') return '"'; if (c === 'apos') return "'"; if (c === 'nbsp') return ' '; const n = c[1] === 'x' ? parseInt(c.slice(2), 16) : parseInt(c.slice(1), 10); return n > 0 && n < 0x110000 ? String.fromCodePoint(n) : ''; }).replace(/\s+/g, ' ').trim();
+const lkMeta = (html, keys) => { for (const k of keys) { const re = new RegExp('<meta[^>]+(?:property|name)=["\']' + k + '["\'][^>]*>', 'i'), m = re.exec(html); if (m) { const c = /content=("([^"]*)"|'([^']*)')/i.exec(m[0]); if (c && (c[2] || c[3])) return lkDec(c[2] || c[3]); } const re2 = new RegExp('<meta[^>]+content=("([^"]*)"|\'([^\']*)\')[^>]+(?:property|name)=["\']' + k + '["\']', 'i'), m2 = re2.exec(html); if (m2 && (m2[2] || m2[3])) return lkDec(m2[2] || m2[3]); } return ''; };
+app.get('/api/linkpreview', auth, wrap(async (rq, rs) => {
+  let u; try { u = new URL(String(rq.query.url || '').slice(0, 500)); } catch (e) { return rs.json({}); }
+  if (!/^https?:$/.test(u.protocol) || u.username || u.password) return rs.json({});
+  const key = u.href, hit = lkCache.get(key); rs.set('Cache-Control', 'private, max-age=3600');
+  if (hit && Date.now() - hit.at < 3600e3) return rs.json(hit.d);
+  let d = {};
+  try {
+    let cur = u, res;
+    for (let i = 0; i < 4; i++) {
+      if (!(await lkSafe(cur.hostname))) throw new Error('blocked');
+      res = await fetch(cur.href, { redirect: 'manual', signal: AbortSignal.timeout(5000), headers: { 'User-Agent': 'Mozilla/5.0 (compatible; IMTELCLinkBot/1.0)', Accept: 'text/html,application/xhtml+xml', 'Accept-Language': 'pt,en;q=0.7' } });
+      if (res.status >= 300 && res.status < 400 && res.headers.get('location')) { cur = new URL(res.headers.get('location'), cur); if (!/^https?:$/.test(cur.protocol)) throw new Error('proto'); continue; }
+      break;
+    }
+    if (res && res.ok && /html/i.test(res.headers.get('content-type') || '')) {
+      const rd = res.body.getReader(), dec = new TextDecoder('utf-8'); let html = '', n = 0;
+      while (n < 400000) { const { done, value } = await rd.read(); if (done) break; n += value.length; html += dec.decode(value, { stream: true }); if (/<\/head>/i.test(html)) break; }
+      try { rd.cancel(); } catch (e) { }
+      const tt = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html);
+      let img = lkMeta(html, ['og:image', 'og:image:url', 'twitter:image', 'twitter:image:src']);
+      if (img) { try { const iu = new URL(img, cur); img = /^https?:$/.test(iu.protocol) ? iu.href : ''; } catch (e) { img = ''; } }
+      d = { url: key, host: cur.hostname.replace(/^www\./, ''), site: lkMeta(html, ['og:site_name']).slice(0, 60), title: (lkMeta(html, ['og:title', 'twitter:title']) || lkDec(tt && tt[1])).slice(0, 140), desc: (lkMeta(html, ['og:description', 'twitter:description', 'description'])).slice(0, 220), img };
+    }
+  } catch (e) { d = {}; }
+  if (lkCache.size > 300) lkCache.delete(lkCache.keys().next().value);
+  lkCache.set(key, { at: Date.now(), d }); rs.json(d);
+}));
 // ---- Visualização única (texto guardado na tabela media, 24 h, apagado ao abrir) ----
 app.post('/api/vo', auth, wrap(async (rq, rs) => {
   if (!active(rq, rs)) return; const t = String(rq.body.text || '').trim().slice(0, 300); if (!t) return err(rs, 400, 'Mensagem vazia.');
