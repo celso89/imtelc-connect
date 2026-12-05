@@ -170,6 +170,7 @@
       typing.set(p.room + ':' + p.uid, { room: String(p.room), uid: p.uid, until: Date.now() + 3600 });
       drawTyp();
     });
+    s.on('vo', (p) => { if (p && p.id) { VO.set(+p.id, { alive: false, at: Date.now() }); voPaint(); } });
     // mensagem recebida do mesmo autor limpa o indicador
     ['msg', 'dm', 'gmsg'].forEach((ev) => s.on(ev, (m) => {
       const u = m && (m.user_id || m.from_id || m.uid);
@@ -198,13 +199,223 @@
     first.after(g);
   }
 
+
+  /* ======================================================================
+     Pressão longa nas mensagens · menu em vidro · afixar · visualização única
+     ====================================================================== */
+  const SV = (p, w) => `<svg viewBox="0 0 24 24" width="${w || 22}" height="${w || 22}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+  const PIN = '<path d="M9 3.5h6l-.8 5.2 3 3.3v1.8H6.8V12l3-3.3z"/><path d="M12 13.8V20.5"/>';
+  const SEARCH = '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>';
+  const STAR = '<path d="M12 4l2.5 5.2 5.5.8-4 3.9.9 5.6L12 16.9 7.1 19.5 8 13.9 4 10l5.5-.8z"/>';
+  const ONCE = '<circle cx="12" cy="12" r="9" stroke-dasharray="3.6 2.6"/><path d="M10.2 9.6L12.4 8v8"/>';
+  const toastS = (t) => safe(() => toast(t));
+  const isDmNow = () => /^\d+$/.test(String(C));
+
+  /* --- afixar mensagens (guardado neste dispositivo, por conversa) --- */
+  const pmKey = () => 'pro-pm:' + (ME ? ME.id : 0);
+  const pmAll = () => { try { return JSON.parse(localStorage.getItem(pmKey())) || {}; } catch (e) { return {}; } };
+  const pmList = () => pmAll()[String(C)] || [];
+  const pmHas = (id) => pmList().some((x) => +x.id === +id);
+  function pmToggle(id) {
+    const m = safe(() => itemsAll().find((x) => +x.id === +id)); if (!m) return;
+    const all = pmAll(), k = String(C), cur = all[k] || [], had = cur.some((x) => +x.id === +id);
+    all[k] = had ? cur.filter((x) => +x.id !== +id) : [{ id: +id, name: safe(() => who(m)) || '', body: String(m.body).slice(0, 160), t: m.t || m.created_at || '' }, ...cur].slice(0, 20);
+    try { localStorage.setItem(pmKey(), JSON.stringify(all)); } catch (e) {}
+    modal.classList.remove('on'); toastS(had ? 'Mensagem desafixada.' : 'Mensagem afixada.');
+    safe(() => refreshChat());
+  }
+  window.PRO_pm = pmToggle;
+  function pmOpen() {
+    const l = pmList();
+    const rows = l.map((x) => `<div class="pm-row"><button type="button" class="pm-go" onclick="PRO_pmGo(${x.id})"><b>${E(x.name || 'Mensagem')}</b><span>${safe(() => pvt(x.body)) || E(x.body)}</span></button><button type="button" class="pm-un" aria-label="Desafixar" onclick="PRO_pm(${x.id});PRO_pmOpen()">${SV(PIN, 20)}</button></div>`).join('');
+    mbox.innerHTML = `<div class="shx"><div class="grip"></div><h3 class="om-t">Mensagens afixadas</h3>${rows || '<p class="om-n">Pressiona numa mensagem e escolhe «Afixar mensagem».</p>'}</div>`;
+    modal.classList.add('on'); glassify();
+  }
+  window.PRO_pmOpen = pmOpen;
+  window.PRO_pmGo = (id) => {
+    modal.classList.remove('on');
+    const el = document.getElementById('m' + id);
+    if (!el) return toastS('Essa mensagem está fora do histórico carregado.');
+    el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1400);
+  };
+
+  /* --- menu em vidro --- */
+  function glassify() { const sh = mbox.querySelector('.shx'); if (sh) mbox.classList.add('glass'); }
+  let LP = false, hot = null;
+  const mmOrig = window.msgMenu;
+  if (typeof mmOrig === 'function') {
+    window.msgMenu = function (id) {
+      if (!LP) return;                       // o toque simples já não abre o menu
+      mmOrig.apply(this, arguments);
+      safe(() => {
+        if (!modal.classList.contains('on')) return;
+        const sh = mbox.querySelector('.shx'); if (!sh) return;
+        const m = itemsAll().find((x) => +x.id === +id);
+        const vo = m && VORE.test(String(m.body));
+        if (vo) sh.querySelectorAll('.act').forEach((b) => { const o = b.getAttribute('onclick') || ''; if (/^(cp2|fwdOpen|editMsg)\(/.test(o)) b.remove(); });
+        const pinned = pmHas(id);
+        const btn = document.createElement('button'); btn.className = 'act'; btn.type = 'button';
+        btn.setAttribute('onclick', `PRO_pm(${+id})`);
+        btn.innerHTML = SV(PIN) + `<span>${pinned ? 'Desafixar mensagem' : 'Afixar mensagem'}</span>`;
+        const fw = [...sh.querySelectorAll('.act')].find((b) => /fwdOpen/.test(b.getAttribute('onclick') || ''));
+        (fw || sh.querySelector('.act'))?.after(btn);
+        if (!sh.querySelector('.act')) sh.appendChild(btn);
+        sh.parentElement.classList.add('glass');
+        if (hot) hot.classList.remove('lp-hot');
+        hot = document.getElementById('m' + id); if (hot) hot.classList.add('lp-hot');
+      });
+    };
+  }
+  new MutationObserver(() => { if (!modal.classList.contains('on')) { if (hot) hot.classList.remove('lp-hot'); hot = null; } }).observe(modal, { attributes: true, attributeFilter: ['class'] });
+  // marca qualquer folha de baixo como vidro
+  new MutationObserver(() => { const sh = mbox && mbox.querySelector('.shx'); if (sh && sh.parentElement) sh.parentElement.classList.add('glass'); }).observe(mbox, { childList: true });
+
+  /* --- gesto de pressão --- */
+  let t0 = 0, px = 0, py = 0, lpAt = 0;
+  const cancel = () => { clearTimeout(t0); t0 = 0; };
+  document.addEventListener('pointerdown', (e) => {
+    const bb = e.target.closest && e.target.closest('#chatbox .bb'); if (!bb || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (e.target.closest('a, button, audio, input, textarea')) return;
+    const w = bb.closest('.bw'); const id = w && +w.dataset.id; if (!id) return;
+    px = e.clientX; py = e.clientY; cancel();
+    t0 = setTimeout(() => { t0 = 0; lpAt = Date.now(); if (navigator.vibrate) safe(() => navigator.vibrate(14)); LP = true; try { msgMenu(id); } finally { LP = false; } }, 360);
+  }, true);
+  document.addEventListener('pointermove', (e) => { if (t0 && Math.hypot(e.clientX - px, e.clientY - py) > 9) cancel(); }, true);
+  ['pointerup', 'pointercancel', 'scroll'].forEach((t) => document.addEventListener(t, cancel, true));
+  document.addEventListener('click', (e) => { if (Date.now() - lpAt < 700 && e.target.closest && e.target.closest('#chatbox .bb')) { e.stopPropagation(); e.preventDefault(); } }, true);
+  document.addEventListener('contextmenu', (e) => { if (e.target.closest && e.target.closest('#chatbox .bb, .ci[data-cc-key], #pl .card')) e.preventDefault(); }, true);
+  document.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('#chatbox .bb')) { LP = true; setTimeout(() => { LP = false; }, 0); } }, true);
+
+  /* --- Pessoas: pressionar para afixar a conversa --- */
+  let pt = 0, ppx = 0, ppy = 0, pAt = 0;
+  document.addEventListener('pointerdown', (e) => {
+    const card = e.target.closest && e.target.closest('#pl .card'); if (!card || e.target.closest('button')) return;
+    const row = card.querySelector('.row[onclick]'); const mm = row && /go\('perfil',(\d+)\)/.exec(row.getAttribute('onclick') || ''); if (!mm) return;
+    const name = (card.querySelector('b') || {}).textContent || '';
+    ppx = e.clientX; ppy = e.clientY; clearTimeout(pt);
+    pt = setTimeout(() => { pAt = Date.now(); if (navigator.vibrate) safe(() => navigator.vibrate(14)); safe(() => ConnectChat.pinMenu(mm[1], name)); }, 480);
+  }, true);
+  document.addEventListener('pointermove', (e) => { if (pt && Math.hypot(e.clientX - ppx, e.clientY - ppy) > 10) { clearTimeout(pt); pt = 0; } }, true);
+  ['pointerup', 'pointercancel', 'scroll'].forEach((t) => document.addEventListener(t, () => { clearTimeout(pt); pt = 0; }, true));
+  document.addEventListener('click', (e) => { if (Date.now() - pAt < 700 && e.target.closest && e.target.closest('#pl .card')) { e.stopPropagation(); e.preventDefault(); } }, true);
+
+  /* --- 3 pontos: pesquisar, afixadas, favoritas --- */
+  const cmOrig = window.chatMenu;
+  if (typeof cmOrig === 'function') {
+    window.chatMenu = async function () {
+      await cmOrig.apply(this, arguments);
+      safe(() => {
+        const sh = mbox.querySelector('.shx'), t = sh && sh.querySelector('.om-t'); if (!t || sh.querySelector('.pro-om')) return;
+        const R = (on, ic, tt, sub) => `<button type="button" class="om-r pro-om" onclick="${on}"><span class="om-i">${SV(ic)}</span><span class="om-x"><b>${tt}</b><small>${sub}</small></span><span class="om-c" aria-hidden="true">›</span></button>`;
+        const n = pmList().length;
+        t.insertAdjacentHTML('afterend',
+          R('modal.classList.remove(\'on\');ConnectChat.search()', SEARCH, 'Pesquisar na conversa', 'Procurar no histórico') +
+          R('PRO_pmOpen()', PIN, 'Mensagens afixadas', n ? n + ' nesta conversa' : 'Nenhuma ainda') +
+          R('modal.classList.remove(\'on\');ConnectChat.favourites()', STAR, 'Mensagens favoritas', 'Guardadas neste dispositivo'));
+        sh.parentElement.classList.add('glass');
+      });
+    };
+  }
+
+  /* --- visualização única --- */
+  const VORE = /^🔒1x:(\d+)$/;
+  const VO = new Map();            // id -> { alive, at }
+  let voAsk = 0;
+  function voFetch(ids) {
+    if (!ids.length) return;
+    api('GET', '/vo/status?ids=' + ids.join(',')).then((r) => {
+      const al = new Set((r && r.alive) || []), now = Date.now();
+      ids.forEach((i) => VO.set(i, { alive: al.has(i), at: now }));
+      voPaint(); paintList();
+    }).catch(() => {});
+  }
+  function voCheck(ids) {
+    const now = Date.now();
+    const need = [...new Set(ids)].filter((i) => { const v = VO.get(i); return !v || (v.alive && now - v.at > 30000); });
+    need.forEach((i) => { const v = VO.get(i); VO.set(i, { alive: v ? v.alive : true, at: now }); });
+    if (need.length) voFetch(need);
+  }
+  function voPaint() {
+    const b = box(); if (!b) return;
+    const ids = [];
+    b.querySelectorAll('.bw[data-id]').forEach((w) => {
+      const sp = w.querySelector('.bb > span'); if (!sp) return;
+      const mm = VORE.exec(sp.textContent.trim()); if (!mm) { return; }
+      const id = +mm[1], mine = w.classList.contains('me'), v = VO.get(id), alive = v ? v.alive : true;
+      ids.push(id);
+      sp.className = 'vo ' + (alive ? 'alive' : 'gone') + (mine ? ' mine' : '');
+      sp.dataset.vo = id;
+      sp.innerHTML = `<i class="vo-i">${SV(ONCE, 20)}</i><i class="vo-x"><b>Visualização única</b><em>${alive ? (mine ? 'Enviada · por abrir' : 'Toca para abrir') : (mine ? 'Aberta' : 'Já aberta')}</em></i>`;
+    });
+    voCheck(ids);
+  }
+  function paintList() {
+    document.querySelectorAll('.ci .pv').forEach((p) => { if (p.textContent.indexOf('🔒1x:') > -1) p.innerHTML = p.innerHTML.replace(/🔒1x:\d+/, SV(ONCE, 14).replace('<svg', '<svg class="vo-s"') + ' Visualização única'); });
+  }
+  window.PRO_voOpen = async function (id) {
+    try {
+      const r = await api('POST', '/vo/' + id + '/open');
+      VO.set(id, { alive: false, at: Date.now() });
+      mbox.innerHTML = `<div class="shx voview"><div class="grip"></div><div class="vv-k">${SV(ONCE, 18)} Visualização única</div><p class="vv-t">${E(r.text)}</p><p class="vv-n">Esta mensagem desaparece ao fechar e não pode ser aberta outra vez.</p><button class="b vv-b" type="button" onclick="modal.classList.remove('on')">Fechar</button></div>`;
+      modal.classList.add('on'); voPaint();
+    } catch (e) { VO.set(id, { alive: false, at: Date.now() }); voPaint(); toastS(e.message || 'Já foi aberta.'); }
+  };
+  document.addEventListener('click', (e) => {
+    const v = e.target.closest && e.target.closest('.vo.alive:not(.mine)'); if (!v || Date.now() - lpAt < 700) return;
+    e.stopPropagation(); PRO_voOpen(+v.dataset.vo);
+  }, true);
+
+  let voOn = false, voScope = '';
+  function voSet(on) {
+    voOn = !!on; voScope = String(C);
+    const b = $q('#pro-vo'), i = $q('#cm');
+    if (b) { b.classList.toggle('on', voOn); b.setAttribute('aria-pressed', String(voOn)); }
+    if (i) i.placeholder = voOn ? 'Visualização única…' : 'Mensagem';
+  }
+  function voButton() {
+    const pill = $q('.cv .cpill');
+    if (!pill) return;
+    if (!isDmNow()) { const o = $q('#pro-vo'); if (o) o.remove(); return; }
+    if (voOn && voScope !== String(C)) voOn = false;
+    if ($q('#pro-vo')) return;
+    const b = document.createElement('button');
+    b.type = 'button'; b.id = 'pro-vo'; b.className = 'ibt' + (voOn ? ' on' : ''); b.setAttribute('aria-label', 'Enviar em visualização única'); b.setAttribute('aria-pressed', String(voOn));
+    b.innerHTML = SV(ONCE, 22);
+    b.onclick = () => { voSet(!voOn); toastS(voOn ? 'Visualização única ligada: só abre uma vez.' : 'Visualização única desligada.'); const i = $q('#cm'); if (i) i.focus(); };
+    pill.appendChild(b);
+    const i = $q('#cm'); if (i && voOn) i.placeholder = 'Visualização única…';
+  }
+  const sendOrig = window.send;
+  if (typeof sendOrig === 'function') {
+    window.send = async function () {
+      const i = $q('#cm');
+      if (!voOn || !i || !isDmNow() || (typeof ED !== 'undefined' && ED)) return sendOrig.apply(this, arguments);
+      const x = i.value.trim(); if (!x || !can() || i.dataset.sending) return;
+      const bar = i.closest('.cin'); i.dataset.sending = '1';
+      i.value = ''; if (bar) bar.classList.remove('tx'); safe(() => ConnectChat.draft(''));
+      try {
+        const r = await api('POST', '/vo', { text: x });
+        VO.set(r.id, { alive: true, at: Date.now() });
+        await sendRaw('🔒1x:' + r.id, {});
+        voSet(false);
+      } catch (e) { toastS(e.message); if (!i.value) { i.value = x; if (bar) bar.classList.add('tx'); } }
+      finally { delete i.dataset.sending; }
+    };
+  }
+
+  function pinMarks() {
+    const b = box(); if (!b) return; const l = pmList(); if (!l.length) return;
+    const set = new Set(l.map((x) => +x.id));
+    b.querySelectorAll('.bw[data-id]').forEach((w) => { if (!set.has(+w.dataset.id)) return; const sm = w.querySelector('.bb > small'); if (sm && !sm.querySelector('.pmk')) sm.insertAdjacentHTML('afterbegin', `<span class="pmk" aria-label="Afixada">${SV(PIN, 11)}</span>`); });
+  }
+
   /* ---------- Observadores ---------- */
   let raf = 0;
   const app = document.getElementById('app');
   if (app) {
     new MutationObserver(() => {
       if (raf) return;
-      raf = requestAnimationFrame(() => { raf = 0; scan(); drawTyp(); settingsExtra(); });
+      raf = requestAnimationFrame(() => { raf = 0; scan(); drawTyp(); settingsExtra(); voButton(); voPaint(); pinMarks(); paintList(); });
     }).observe(app, { childList: true, subtree: true });
   }
   document.addEventListener('scroll', (e) => { if (e.target && e.target.id === 'chatbox') paintDown(); }, true);
