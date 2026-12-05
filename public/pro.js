@@ -438,6 +438,18 @@
     });
   }
 
+
+  /* ---------- Pedidos de amizade (lista de Chats) ---------- */
+  function friendReq() {
+    const c = [...document.querySelectorAll('#app > .card')].find((x) => x.firstElementChild && x.firstElementChild.tagName === 'B' && x.firstElementChild.textContent.trim() === 'Pedidos de amizade');
+    if (!c || c.classList.contains('fq')) return;
+    const req = safe(() => USERS.filter((u) => u.rel === 'recebido')) || []; if (!req.length) return;
+    const ok = SV('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 18), no = SV('<path d="M6 6l12 12M18 6L6 18"/>', 18);
+    c.className = 'card fq';
+    c.innerHTML = `<div class="fq-h"><span class="fq-i">${SV('<circle cx="9" cy="8" r="3.4"/><path d="M2.8 19c.6-3.4 3.2-5.2 6.2-5.2s5.6 1.8 6.2 5.2M18 8v6M15 11h6"/>', 20)}</span><div><b>Pedidos de amizade</b><small>${req.length === 1 ? '1 pessoa quer ser tua amiga' : req.length + ' pessoas querem ser tuas amigas'}</small></div><span class="fq-n">${req.length}</span></div>` +
+      req.map((u) => `<div class="fq-r"><div class="fq-p" onclick="go('perfil',${u.id})">${avatar({ ...u, id: 0 })}<span><b>${E(u.name)}</b><small>${u.classe ? u.classe + 'ª classe' : ''}${u.curso ? ' · ' + E(u.curso) : ''}${false ? ' · ' + u.classe + 'ª' : ''}</small></span></div><div class="fq-a"><button type="button" class="fq-no" aria-label="Recusar pedido de ${E(u.name)}" onclick="reject(${u.id})">${no}</button><button type="button" class="fq-ok" onclick="friend(${u.id})">${ok}<span>Aceitar</span></button></div></div>`).join('');
+  }
+
   function pinMarks() {
     const b = box(); if (!b) return; const l = pmList(); if (!l.length) return;
     const set = new Set(l.map((x) => +x.id));
@@ -450,7 +462,7 @@
   if (app) {
     new MutationObserver(() => {
       if (raf) return;
-      raf = requestAnimationFrame(() => { raf = 0; scan(); drawTyp(); settingsExtra(); voButton(); voPaint(); links(); pinMarks(); paintList(); });
+      raf = requestAnimationFrame(() => { raf = 0; scan(); drawTyp(); settingsExtra(); voButton(); voPaint(); links(); friendReq(); pinMarks(); paintList(); });
     }).observe(app, { childList: true, subtree: true });
   }
   document.addEventListener('scroll', (e) => { if (e.target && e.target.id === 'chatbox') paintDown(); }, true);
