@@ -285,7 +285,7 @@ a.lk { color: inherit; text-decoration: underline; text-underline-offset: 2px; w
 :root[data-theme="dark"] { --gl-b: rgba(255, 255, 255, .16); --gl-s: inset 0 1.5px 0 rgba(255, 255, 255, .18), inset 0 -1px 0 rgba(255, 255, 255, .05), 0 8px 26px -12px rgba(0, 0, 0, .6); }
 
 html, body { background: var(--gl-bg), var(--bg) !important; background-attachment: fixed !important; }
-.cv { background: var(--gl-bg), var(--bg) !important; }
+.cv { background: var(--gl-bg), var(--bg); }
 
 /* superfícies */
 .card, .cl, .sg, .au-card, .au-feat div, .wl-step, .om-r, .pm-row, .sr.scard, .fr, .ds span {
@@ -389,3 +389,46 @@ input:not([type=checkbox]):not([type=radio]), select, textarea { background: col
 .stg { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; padding: 9px 9px 8px; overflow-x: hidden; overflow-y: auto; }
 .stc { min-width: 0; min-height: 0; overflow: visible; }
 .stc img { min-width: 0; max-width: 100%; max-height: 100%; }
+
+/* ======================================================================
+   Vidro suave (substitui o exagero anterior)
+   ====================================================================== */
+:root {
+  --gl: color-mix(in srgb, var(--card) 88%, transparent);
+  --gl-b: var(--l);
+  --gl-s: 0 1px 2px rgba(60, 10, 30, .06);
+  --gl-f: none;
+  --gl-bg:
+    radial-gradient(50% 30% at 6% 4%, rgba(190, 40, 80, .09), transparent 70%),
+    radial-gradient(45% 30% at 98% 22%, rgba(255, 150, 110, .10), transparent 70%);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --gl-b: rgba(255, 255, 255, .10); --gl-s: 0 1px 2px rgba(0, 0, 0, .35); } }
+:root[data-theme="dark"] { --gl-b: rgba(255, 255, 255, .10); --gl-s: 0 1px 2px rgba(0, 0, 0, .35); }
+
+/* sem desfoque nem brilho nas superfícies comuns */
+.card, .cl, .sg, .au-card, .au-feat div, .wl-step, .om-r, .pm-row, .sr.scard, .fr, .ds span,
+.cpill, .rcb, .b.s, .fl .b.s, input:not([type=checkbox]):not([type=radio]), select, textarea,
+.bw.typ .bb, .rxc, .bb .rxc, #pro-down, #toast, .fab .s1, .imc-guia-fab { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+input:not([type=checkbox]):not([type=radio]), select, textarea { box-shadow: none !important; background: var(--card) !important; }
+.cin .cpill input:not([type=checkbox]):not([type=radio]) { background: none !important; }
+.au-card input:not([type=checkbox]), .au-card select, #app input:not([type=checkbox]):not([type=radio]):not(#cm), #app select { background: var(--card) !important; border: 1px solid var(--l) !important; }
+
+/* mensagens: simples */
+.bb { background: var(--card) !important; border: 1px solid var(--l) !important; box-shadow: 0 1px 0 var(--l) !important; }
+.me .bb { background: var(--v2) !important; border-color: var(--v2) !important; box-shadow: none !important; }
+.bb:has(.stk), .me .bb:has(.stk) { background: none !important; border: 0 !important; box-shadow: none !important; }
+
+/* botões principais: cor sólida */
+.cin .main, .fab .s2, .fq-ok, .b:not(.s) { background: var(--v2) !important; box-shadow: 0 4px 12px -6px rgba(123, 18, 48, .6) !important; border: 0 !important; }
+.fab .s1 { background: var(--card) !important; box-shadow: var(--sh) !important; border: 1px solid var(--l) !important; }
+
+/* barra de baixo e cabeçalho da conversa */
+#nav { background: color-mix(in srgb, var(--card) 94%, transparent) !important; border-top: 1px solid var(--l) !important; box-shadow: none !important; -webkit-backdrop-filter: blur(10px) !important; backdrop-filter: blur(10px) !important; }
+.ch { background: var(--v) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; border-bottom: 0 !important; box-shadow: none !important; }
+
+/* menus por pressão: vidro leve */
+#modal:has(.shx) { background: #0007; -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+#modal:has(.shx) #mbox { background: color-mix(in srgb, var(--card) 92%, transparent) !important; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border: 1px solid var(--l); box-shadow: 0 18px 40px -16px rgba(40, 5, 15, .45); border-radius: 24px; }
+#modal:has(.shx) #mbox::before { display: none; }
+#modal:has(.shx) .om-r, #modal:has(.shx) .rxbar { background: var(--card) !important; border-color: var(--l); box-shadow: none; }
+#modal:not(:has(.shx)) .card { background: var(--card) !important; }
