@@ -265,3 +265,77 @@ a.lk { color: inherit; text-decoration: underline; text-underline-offset: 2px; w
 .bw:has(.rxs) { margin-bottom: 26px; }
 .bb .rxc, .me .bb .rxc { background: var(--card); color: var(--t); border: 2px solid var(--bg); outline: 0; }
 .bb .rxc.mine { border-color: var(--v2); background: var(--card); }
+
+/* ======================================================================
+   LIQUID GLASS · todo o site
+   ====================================================================== */
+:root {
+  --gl: color-mix(in srgb, var(--card) 56%, transparent);
+  --gl2: color-mix(in srgb, var(--card) 38%, transparent);
+  --gl-b: rgba(255, 255, 255, .62);
+  --gl-s: inset 0 1.5px 0 rgba(255, 255, 255, .8), inset 0 -1px 0 rgba(255, 255, 255, .22), 0 8px 26px -12px rgba(60, 10, 30, .32);
+  --gl-f: blur(22px) saturate(1.8);
+  --gl-bg:
+    radial-gradient(55% 38% at 8% 6%, rgba(190, 40, 80, .30), transparent 70%),
+    radial-gradient(48% 36% at 96% 24%, rgba(255, 150, 110, .34), transparent 70%),
+    radial-gradient(60% 44% at 20% 98%, rgba(123, 18, 48, .24), transparent 70%),
+    radial-gradient(40% 30% at 85% 88%, rgba(255, 190, 150, .26), transparent 70%);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --gl-b: rgba(255, 255, 255, .16); --gl-s: inset 0 1.5px 0 rgba(255, 255, 255, .18), inset 0 -1px 0 rgba(255, 255, 255, .05), 0 8px 26px -12px rgba(0, 0, 0, .6); } }
+:root[data-theme="dark"] { --gl-b: rgba(255, 255, 255, .16); --gl-s: inset 0 1.5px 0 rgba(255, 255, 255, .18), inset 0 -1px 0 rgba(255, 255, 255, .05), 0 8px 26px -12px rgba(0, 0, 0, .6); }
+
+html, body { background: var(--gl-bg), var(--bg) !important; background-attachment: fixed !important; }
+.cv { background: var(--gl-bg), var(--bg) !important; }
+
+/* superfícies */
+.card, .cl, .sg, .au-card, .au-feat div, .wl-step, .om-r, .pm-row, .sr.scard, .fr, .ds span {
+  background: var(--gl) !important; border: 1px solid var(--gl-b) !important; box-shadow: var(--gl-s) !important;
+  -webkit-backdrop-filter: var(--gl-f); backdrop-filter: var(--gl-f);
+}
+.cl .ci, .sg .sr { background: transparent !important; border-color: color-mix(in srgb, var(--gl-b) 60%, transparent) !important; box-shadow: none !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.sg { overflow: hidden; }
+.ci:active, .sr:active { background: color-mix(in srgb, var(--v2) 12%, transparent) !important; }
+
+/* barra de baixo e cabeçalho da conversa */
+#nav { background: var(--gl) !important; border-top: 1px solid var(--gl-b) !important; box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .7), 0 -10px 30px -14px rgba(60, 10, 30, .3) !important; -webkit-backdrop-filter: blur(26px) saturate(1.9) !important; backdrop-filter: blur(26px) saturate(1.9) !important; }
+.ch { background: linear-gradient(180deg, color-mix(in srgb, var(--v) 86%, transparent), color-mix(in srgb, var(--v) 70%, transparent)) !important; -webkit-backdrop-filter: blur(22px) saturate(1.8) !important; backdrop-filter: blur(22px) saturate(1.8) !important; border-bottom: 1px solid rgba(255, 255, 255, .28) !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35) !important; }
+
+/* caixa de mensagem e gravador */
+.cpill, .rcb { background: var(--gl) !important; border: 1px solid var(--gl-b) !important; box-shadow: var(--gl-s) !important; -webkit-backdrop-filter: var(--gl-f); backdrop-filter: var(--gl-f); }
+.cin .main, .fab, .b:not(.s) { background: linear-gradient(160deg, color-mix(in srgb, var(--v2) 92%, #fff 8%), var(--v)) !important; box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .42), inset 0 -2px 6px rgba(0, 0, 0, .16), 0 8px 18px -8px rgba(123, 18, 48, .6) !important; border: 1px solid rgba(255, 255, 255, .22) !important; }
+.b.s, .fl .b.s { background: var(--gl) !important; border: 1px solid var(--gl-b) !important; box-shadow: var(--gl-s) !important; -webkit-backdrop-filter: var(--gl-f); backdrop-filter: var(--gl-f); }
+#pro-down, #toast { background: var(--gl) !important; border: 1px solid var(--gl-b) !important; -webkit-backdrop-filter: var(--gl-f); backdrop-filter: var(--gl-f); }
+#toast { color: var(--t) !important; box-shadow: var(--gl-s) !important; }
+.fab.s, .fab[style*="background:var(--card)"], .imc-guia-fab { background: var(--gl) !important; border: 1px solid var(--gl-b) !important; -webkit-backdrop-filter: var(--gl-f); backdrop-filter: var(--gl-f); }
+
+/* campos */
+input:not([type=checkbox]):not([type=radio]), select, textarea { background: color-mix(in srgb, var(--card) 50%, transparent) !important; border: 1px solid var(--gl-b) !important; box-shadow: inset 0 1px 2px rgba(60, 10, 30, .08) !important; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.cpill input { background: none !important; border: 0 !important; box-shadow: none !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* mensagens */
+.bb { background: var(--gl) !important; border: 1px solid var(--gl-b) !important; box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .7), 0 4px 14px -8px rgba(60, 10, 30, .3) !important; }
+.me .bb { background: linear-gradient(160deg, color-mix(in srgb, var(--v2) 88%, transparent), color-mix(in srgb, var(--v) 90%, transparent)) !important; border-color: rgba(255, 255, 255, .26) !important; box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .38), 0 6px 16px -8px rgba(123, 18, 48, .6) !important; }
+.bw.typ .bb { -webkit-backdrop-filter: var(--gl-f); backdrop-filter: var(--gl-f); }
+.rxc, .bb .rxc { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); background: var(--gl) !important; }
+.lkp { backdrop-filter: none; }
+
+/* login e boas-vindas */
+#pro-welcome { background: var(--gl-bg), var(--bg); }
+.au-tabs { border-bottom-color: var(--gl-b); }
+.au-logo { filter: drop-shadow(0 10px 22px rgba(123, 18, 48, .45)); }
+
+/* menus: um pouco mais de brilho */
+#modal:has(.shx) #mbox { background: linear-gradient(160deg, color-mix(in srgb, var(--card) 66%, transparent), color-mix(in srgb, var(--card) 42%, transparent)) !important; }
+#modal:not(:has(.shx)) .card { background: color-mix(in srgb, var(--card) 70%, transparent) !important; }
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root { --gl: var(--card); --gl2: var(--card); }
+}
+@media (prefers-reduced-transparency: reduce) { :root { --gl: var(--card); } * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; } }
+.cin .cpill input:not([type=checkbox]):not([type=radio]) { background: none !important; border: 0 !important; box-shadow: none !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root { --gl-bg:
+    radial-gradient(55% 38% at 8% 6%, rgba(190, 40, 80, .38), transparent 70%),
+    radial-gradient(48% 36% at 96% 24%, rgba(255, 140, 100, .42), transparent 70%),
+    radial-gradient(60% 44% at 20% 98%, rgba(123, 18, 48, .32), transparent 70%),
+    radial-gradient(40% 30% at 85% 88%, rgba(255, 180, 140, .36), transparent 70%); }
+.au-card input:not([type=checkbox]), .au-card select, #app input:not([type=checkbox]):not([type=radio]):not(#cm), #app select { background: color-mix(in srgb, var(--card) 78%, transparent) !important; border: 1px solid color-mix(in srgb, var(--v2) 24%, transparent) !important; }
