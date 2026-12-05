@@ -5,7 +5,7 @@ const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, ssl: { re
 const q = async (s, a = []) => (await pool.query(s, a)).rows;
 // ---- Notificações push (chegam mesmo com o site fechado) ----
 let wp = null; try { wp = require('web-push'); wp.setVapidDetails(process.env.VAPID_SUBJECT || 'mailto:celsomartinho.008@gmail.com', process.env.VAPID_PUBLIC, process.env.VAPID_PRIVATE); } catch (e) { console.error('push desligado:', e.message); wp = null; }
-const preview = b => { const r = /^↩️ Estado (?:\d+ (?:foto|txt) )?“[^”]*”: ([\s\S]*)$/.exec(String(b)); return r ? 'Respondeu ao teu estado: ' + r[1].slice(0, 80) : pv0(b); }, pv0 = b => /^🎤audio:/.test(b) ? '🎤 Mensagem de voz' : /^::stk:/.test(b) ? '🖼️ Sticker' : String(b).slice(0, 100);
+const preview = b => { const r = /^↩️ Estado (?:\d+ (?:foto|txt) )?“[^”]*”: ([\s\S]*)$/.exec(String(b)); return r ? 'Respondeu ao teu estado: ' + r[1].slice(0, 80) : pv0(b); }, pv0 = b => /^🔒1x:/.test(b) ? '🔒 Mensagem de visualização única' : /^🎤audio:/.test(b) ? '🎤 Mensagem de voz' : /^::stk:/.test(b) ? '🖼️ Sticker' : String(b).slice(0, 100);
 const push = async (ids, p) => { if (!wp || !ids.length) return; try { const subs = await q('SELECT id,endpoint,p256dh,auth FROM push_subs WHERE user_id=ANY($1::int[])', [ids]), data = JSON.stringify(p);
   await Promise.all(subs.map(x => wp.sendNotification({ endpoint: x.endpoint, keys: { p256dh: x.p256dh, auth: x.auth } }, data, { TTL: 86400 }).catch(e => { if ([404, 410].includes(e.statusCode)) return q('DELETE FROM push_subs WHERE id=$1', [x.id]); console.error('push:', e.statusCode || e.message); }))); } catch (e) { console.error('push:', e.message); } };
 // ---- Base de dados: só ADICIONA (não mexe em users, messages, dms, friendships, likes) ----
@@ -209,6 +209,23 @@ const media = require('./lib/media')(q);
 app.post('/api/audio', auth, express.raw({ type: 'audio/*', limit: '900kb' }), wrap(async (rq, rs) => {
   if (!active(rq, rs)) return; if (!Buffer.isBuffer(rq.body) || !rq.body.length) return err(rs, 400, 'Áudio vazio.');
   const [m] = await q('INSERT INTO media(user_id,mime,data,expires_at) VALUES($1,$2,$3,now()+interval \'24 hours\') RETURNING id', [rq.u.id, rq.headers['content-type'].split(';')[0], rq.body]); rs.json({ id: m.id });
+}));
+// ---- Visualização única (texto guardado na tabela media, 24 h, apagado ao abrir) ----
+app.post('/api/vo', auth, wrap(async (rq, rs) => {
+  if (!active(rq, rs)) return; const t = String(rq.body.text || '').trim().slice(0, 300); if (!t) return err(rs, 400, 'Mensagem vazia.');
+  const [m] = await q('INSERT INTO media(user_id,mime,data,expires_at) VALUES($1,$2,$3,now()+interval \'24 hours\') RETURNING id', [rq.u.id, 'text/vo', Buffer.from(t, 'utf8')]); rs.json({ id: m.id });
+}));
+app.get('/api/vo/status', auth, wrap(async (rq, rs) => {
+  const ids = String(rq.query.ids || '').split(',').map(Number).filter(Number.isSafeInteger).slice(0, 40); if (!ids.length) return rs.json({ alive: [] });
+  const r = await q(`SELECT a.id FROM media a WHERE a.mime='text/vo' AND a.expires_at>now() AND a.id=ANY($1::bigint[]) AND (a.user_id=$2 OR EXISTS (SELECT 1 FROM dms d WHERE d.to_id=$2 AND d.from_id=a.user_id AND d.body='🔒1x:'||a.id))`, [ids, rq.u.id]); rs.json({ alive: r.map(x => +x.id) });
+}));
+app.post('/api/vo/:id/open', auth, wrap(async (rq, rs) => {
+  if (!active(rq, rs)) return; const id = +rq.params.id; if (!Number.isSafeInteger(id)) return err(rs, 400, 'Mensagem inválida.');
+  const [m] = await q('SELECT user_id FROM media WHERE id=$1 AND mime=$2 AND expires_at>now()', [id, 'text/vo']); if (!m) return err(rs, 410, 'Esta mensagem já foi aberta.');
+  if (m.user_id === rq.u.id) return err(rs, 400, 'Só o destinatário pode abrir.');
+  const [ok] = await q('SELECT 1 AS x FROM dms WHERE to_id=$1 AND from_id=$2 AND body=$3 LIMIT 1', [rq.u.id, m.user_id, '🔒1x:' + id]); if (!ok) return err(rs, 403, 'Sem acesso.');
+  const [d] = await q('DELETE FROM media WHERE id=$1 AND mime=$2 RETURNING data', [id, 'text/vo']); if (!d) return err(rs, 410, 'Esta mensagem já foi aberta.');
+  io.to('u' + m.user_id).emit('vo', { id }); rs.json({ text: Buffer.from(d.data).toString('utf8') });
 }));
 app.get('/api/audio/:id', auth, wrap(async (rq, rs) => {
   const [m] = /^\d+$/.test(rq.params.id) ? [await media.get(+rq.params.id, rq.u.id, true)] : []; if (!m) return rs.status(404).end();
