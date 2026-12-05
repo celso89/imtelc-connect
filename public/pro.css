@@ -238,3 +238,30 @@ small, time, .ci time { font-family: var(--mono); font-size: .72rem; }
 .vo-s { vertical-align: -2px; }
 .ci .r1 > b { display: flex; align-items: center; gap: 5px; min-width: 0; }
 .ci .r1 > b .cc-pin { flex: none; margin: 0; vertical-align: baseline; }
+
+/* ---------- Pré-visualização de links ---------- */
+a.lk { color: inherit; text-decoration: underline; text-underline-offset: 2px; word-break: break-all; }
+.lkp { display: block; margin: 7px 0 4px; min-width: 230px; border-radius: 12px; overflow: hidden; text-decoration: none; color: inherit; background: rgba(0, 0, 0, .07); border-left: 3px solid var(--v2); }
+.me .lkp { background: rgba(255, 255, 255, .16); border-left-color: rgba(255, 255, 255, .8); }
+.lkp img { display: block; width: 100%; max-height: 150px; object-fit: cover; background: rgba(0, 0, 0, .08); }
+.lk-t { display: block; padding: 8px 10px 9px; }
+.lk-t em { display: block; font: 600 10.5px var(--mono); letter-spacing: .04em; text-transform: uppercase; opacity: .7; font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lk-t b { display: block; font-size: 14px; line-height: 1.25; margin-top: 3px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.lk-t small { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin-top: 3px; font: 13px/1.3 inherit; opacity: .8; }
+
+/* ---------- Reações: pastilha por baixo da mensagem ---------- */
+.bb { position: relative; }
+.bw:has(.rxs) { margin-bottom: 20px; }
+.rxs { position: absolute; left: 10px; bottom: -17px; margin: 0; gap: 3px; flex-wrap: nowrap; z-index: 2; }
+.me .rxs { left: auto; right: 10px; }
+.rxc { background: var(--card); color: var(--t); border: 2px solid var(--bg); border-radius: 99px; padding: 0 7px; font-size: 18px; line-height: 24px; height: 28px; display: inline-flex; align-items: center; gap: 3px; box-shadow: 0 1px 4px rgba(40, 5, 15, .28); }
+.me .rxc { background: var(--card); }
+.rxc.mine { outline: 0; border-color: var(--v2); }
+.rxc i { font: 700 11px var(--mono); font-style: normal; color: var(--m); }
+.lkp img { aspect-ratio: 1.91 / 1; height: auto; max-height: none; }
+.bb .lk-t small { font: 13px/1.3 Figtree, system-ui, sans-serif; text-align: left; margin-left: 0; letter-spacing: 0; display: -webkit-box; }
+.bb .lk-t em, .bb .lk-t b { text-align: left; }
+.bb .rxs { bottom: -21px; }
+.bw:has(.rxs) { margin-bottom: 26px; }
+.bb .rxc, .me .bb .rxc { background: var(--card); color: var(--t); border: 2px solid var(--bg); outline: 0; }
+.bb .rxc.mine { border-color: var(--v2); background: var(--card); }
