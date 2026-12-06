@@ -43,7 +43,11 @@ for (const s of [
  // Definições por utilizador (privacidade dos estados, recibos de leitura) e likes nos eventos
  `CREATE TABLE IF NOT EXISTS user_settings(user_id int PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,aura int NOT NULL DEFAULT 0 CHECK (aura>=0 AND aura<=5),status_vis text NOT NULL DEFAULT 'todos' CHECK (status_vis IN ('todos','amigos')))`,
  `ALTER TABLE user_settings ADD COLUMN IF NOT EXISTS read_receipts boolean NOT NULL DEFAULT true`, `ALTER TABLE user_settings ADD COLUMN IF NOT EXISTS status_receipts boolean NOT NULL DEFAULT true`,
- `CREATE TABLE IF NOT EXISTS event_likes(event_id int NOT NULL,user_id int NOT NULL,PRIMARY KEY(event_id,user_id))`, `CREATE INDEX IF NOT EXISTS i_evlikes ON event_likes(event_id)`
+ `CREATE TABLE IF NOT EXISTS event_likes(event_id int NOT NULL,user_id int NOT NULL,PRIMARY KEY(event_id,user_id))`, `CREATE INDEX IF NOT EXISTS i_evlikes ON event_likes(event_id)`,
+ // feed (só texto): tabelas novas, nada existente é alterado
+ `CREATE TABLE IF NOT EXISTS feed_posts(id bigserial PRIMARY KEY,user_id int NOT NULL,body text NOT NULL,created_at timestamptz DEFAULT now())`, `CREATE INDEX IF NOT EXISTS i_feedposts ON feed_posts(id DESC)`,
+ `CREATE TABLE IF NOT EXISTS feed_likes(post_id bigint NOT NULL,user_id int NOT NULL,PRIMARY KEY(post_id,user_id))`,
+ `CREATE TABLE IF NOT EXISTS feed_comments(id bigserial PRIMARY KEY,post_id bigint NOT NULL,user_id int NOT NULL,body text NOT NULL,created_at timestamptz DEFAULT now())`, `CREATE INDEX IF NOT EXISTS i_feedcom ON feed_comments(post_id)`
 ]) { try { await q(s); } catch (e) { console.error('migração:', e.message); } }
 await q(`UPDATE users SET role='admin' WHERE lower(name)=$1 AND role<>'admin'`, [OWNER]); // Celso Martinho = fundador + admin
 })();
@@ -366,6 +370,33 @@ setInterval(async () => { try {
   (await q(`DELETE FROM dms d USING chat_timers t WHERE t.user_a=least(d.from_id,d.to_id) AND t.user_b=greatest(d.from_id,d.to_id) AND t.secs>0 AND d.created_at>=t.since AND d.created_at<now()-make_interval(secs=>t.secs) RETURNING d.id,d.from_id,d.to_id`)).forEach(x => io.to('u' + x.from_id).to('u' + x.to_id).emit('deldm', x.id));
   (await q(`DELETE FROM group_msgs m USING chat_timers t WHERE t.user_a=-m.group_id AND t.user_b=0 AND t.secs>0 AND m.created_at>=t.since AND m.created_at<now()-make_interval(secs=>t.secs) RETURNING m.id,m.group_id`)).forEach(x => io.to('grp' + x.group_id).emit('delg', x.id));
 } catch (e) { console.error('limpeza', e.message); } }, 30000);
+// ---- Feed (publicações só de texto, como no Facebook) ----
+const feedLast = new Map(), feedGate = (rq, rs) => { if (rq.u.status !== 'ativo') { err(rs, 403, 'Estás castigado: não podes publicar.'); return false; } const t = Date.now(), l = feedLast.get(rq.u.id) || 0; if (t - l < 4000) { err(rs, 429, 'Calma, espera uns segundos.'); return false; } feedLast.set(rq.u.id, t); return true; };
+app.get('/api/feed', auth, wrap(async (rq, rs) => rs.json(await q(`SELECT p.id,p.user_id,u.name,u.role,p.body,p.created_at,(SELECT count(*)::int FROM feed_likes l WHERE l.post_id=p.id) likes,EXISTS(SELECT 1 FROM feed_likes l WHERE l.post_id=p.id AND l.user_id=$1) liked,(SELECT count(*)::int FROM feed_comments c WHERE c.post_id=p.id) comments FROM feed_posts p JOIN users u ON u.id=p.user_id WHERE u.status NOT IN ('suspenso','banido') ORDER BY p.id DESC LIMIT 60`, [rq.u.id]))));
+app.post('/api/feed', auth, wrap(async (rq, rs) => {
+  const t = String((rq.body || {}).body || '').replace(/\r\n/g, '\n').trim().slice(0, 1000); if (!t) return err(rs, 400, 'Escreve alguma coisa.');
+  if (!feedGate(rq, rs)) return; const [r] = await q('INSERT INTO feed_posts(user_id,body) VALUES($1,$2) RETURNING id', [rq.u.id, t]); io.emit('feedup', { id: r.id }); rs.json({ ok: 1, id: r.id });
+}));
+app.delete('/api/feed/:id', auth, wrap(async (rq, rs) => {
+  const id = +rq.params.id; if (!(id > 0)) return err(rs, 400, 'Inválido.');
+  const r = await q('DELETE FROM feed_posts WHERE id=$1 AND (user_id=$2 OR $3) RETURNING id', [id, rq.u.id, ['admin', 'mod'].includes(rq.u.role)]); if (!r.length) return err(rs, 403, 'Não podes apagar esta publicação.');
+  await q('DELETE FROM feed_likes WHERE post_id=$1', [id]); await q('DELETE FROM feed_comments WHERE post_id=$1', [id]); io.emit('feedup', { id, del: 1 }); rs.json({ ok: 1 });
+}));
+app.post('/api/feed/:id/like', auth, wrap(async (rq, rs) => {
+  const id = +rq.params.id; if (!(id > 0) || !(await q('SELECT 1 FROM feed_posts WHERE id=$1', [id])).length) return err(rs, 404, 'Publicação não encontrada.');
+  const had = (await q('DELETE FROM feed_likes WHERE post_id=$1 AND user_id=$2 RETURNING 1', [id, rq.u.id])).length; if (!had) await q('INSERT INTO feed_likes(post_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING', [id, rq.u.id]);
+  const [c] = await q('SELECT count(*)::int n FROM feed_likes WHERE post_id=$1', [id]); io.emit('feedlike', { id, likes: c.n }); rs.json({ ok: 1, liked: !had, likes: c.n });
+}));
+app.get('/api/feed/:id/comments', auth, wrap(async (rq, rs) => rs.json(await q(`SELECT c.id,c.user_id,u.name,c.body,c.created_at FROM feed_comments c JOIN users u ON u.id=c.user_id WHERE c.post_id=$1 ORDER BY c.id LIMIT 200`, [+rq.params.id || 0]))));
+app.post('/api/feed/:id/comments', auth, wrap(async (rq, rs) => {
+  const id = +rq.params.id, t = String((rq.body || {}).body || '').trim().slice(0, 400); if (!(id > 0) || !t) return err(rs, 400, 'Escreve um comentário.');
+  if (!(await q('SELECT 1 FROM feed_posts WHERE id=$1', [id])).length) return err(rs, 404, 'Publicação não encontrada.'); if (!feedGate(rq, rs)) return;
+  await q('INSERT INTO feed_comments(post_id,user_id,body) VALUES($1,$2,$3)', [id, rq.u.id, t]); const [c] = await q('SELECT count(*)::int n FROM feed_comments WHERE post_id=$1', [id]); io.emit('feedcom', { id, comments: c.n }); rs.json({ ok: 1, comments: c.n });
+}));
+app.delete('/api/feed/comments/:cid', auth, wrap(async (rq, rs) => {
+  const r = await q('DELETE FROM feed_comments WHERE id=$1 AND (user_id=$2 OR $3) RETURNING post_id', [+rq.params.cid || 0, rq.u.id, ['admin', 'mod'].includes(rq.u.role)]); if (!r.length) return err(rs, 403, 'Não podes apagar.');
+  const [c] = await q('SELECT count(*)::int n FROM feed_comments WHERE post_id=$1', [r[0].post_id]); io.emit('feedcom', { id: r[0].post_id, comments: c.n }); rs.json({ ok: 1, comments: c.n });
+}));
 // ---- Eventos ----
 app.get('/api/events', auth, wrap(async (rq, rs) => rs.json(await q(`SELECT e.id,e.user_id,u.name author,u.role author_role,(CASE e.kind WHEN 'comunicado' THEN '📢 Comunicado: '||e.title WHEN 'atividade' THEN '🎯 Atividade: '||e.title ELSE e.title END) AS title,e.body,e.starts_at,e.created_at,(e.image IS NOT NULL AND e.image<>'') has_img,(SELECT count(*)::int FROM event_likes l WHERE l.event_id=e.id) likes,EXISTS(SELECT 1 FROM event_likes l WHERE l.event_id=e.id AND l.user_id=$1) liked FROM events e LEFT JOIN users u ON u.id=e.user_id ORDER BY COALESCE(e.starts_at,e.created_at) DESC LIMIT 50`, [rq.u.id]))));
 app.post('/api/events/:id/like', auth, wrap(async (rq, rs) => {
