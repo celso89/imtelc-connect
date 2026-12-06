@@ -4,7 +4,7 @@ let T=null;try{T=localStorage.getItem('tk')}catch(e){}
 let C=null,RD={},ME=null,USERS=[],MSGS=[],DMS=[],ADMU=[],V='chat',P=null,A='login',ERR='',SOCK=null,ON=0,QS='';
 let HID=[],TTL={},QC=0,ST=[],GR=[],EV=[],GM={},RP=null,ED=null;
 const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},TTLS=[[0,'Desligado'],[300,'5 minutos'],[3600,'1 hora'],[86400,'24 horas'],[604800,'7 dias']];
-const IC={eventos:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',estados:'<circle cx="12" cy="12" r="8.5" stroke-dasharray="3.4 2.4"/><circle cx="12" cy="12" r="3.2"/>',chat:'<path d="M4 5h16v11H9l-5 4z"/>',pessoas:'<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M16 5a3 3 0 010 6M18 14c2 .6 3 2.5 3 6"/>',perfil:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>',admin:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>'};
+const IC={feed:'<path d="M4 5h16v4H4zM4 12h16M4 16h10M4 20h7"/>',eventos:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>',estados:'<circle cx="12" cy="12" r="8.5" stroke-dasharray="3.4 2.4"/><circle cx="12" cy="12" r="3.2"/>',chat:'<path d="M4 5h16v11H9l-5 4z"/>',pessoas:'<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M16 5a3 3 0 010 6M18 14c2 .6 3 2.5 3 6"/>',perfil:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>',admin:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>'};
 IC.config='<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),val=id=>$('#'+id).value.trim();
 const hm=t=>new Date(t).toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit'});
@@ -55,10 +55,10 @@ const TKS=['<svg viewBox="0 0 18 11" fill="none" stroke="currentColor" stroke-wi
 const rrOff=()=>!!(ME&&ME.prefs&&ME.prefs.read_receipts===false);
 const tkL=s=>{if(s===2&&rrOff())s=1;return `<span class="tkw"><span class="tk${s===2?' r':''}" aria-label="${['Enviada','Entregue','Lida'][s]}">${TKS[s?1:0]}</span></span>`};
 const pend=()=>USERS.filter(u=>u.rel==='recebido').length;
-const navHtml=()=>{const n=unAll()+pend(),sn=stNew();return [['chat','Chats'+(n?`<span class="bd">${n}</span>`:'')],['estados','Estados'+(sn?`<span class="bd">${sn}</span>`:'')],['eventos','Eventos'],['pessoas','Pessoas'],['perfil','Config']].map(([k,t])=>`<button class="${V===k?'on':''}" onclick="go('${k}')"><svg viewBox="0 0 24 24">${IC[k==='perfil'?'config':k]}</svg>${t}</button>`).join('')};
+const navHtml=()=>{const n=unAll()+pend(),sn=stNew();return [['chat','Chats'+(n?`<span class="bd">${n}</span>`:'')],['feed','Feed'+(sn?`<span class="bd">${sn}</span>`:'')],['eventos','Eventos'],['pessoas','Pessoas'],['perfil','Config']].map(([k,t])=>`<button class="${V===k?'on':''}" onclick="go('${k}')"><svg viewBox="0 0 24 24">${IC[k==='perfil'?'config':k]}</svg>${t}</button>`).join('')};
 function render(){
  if(!ME){nav.innerHTML='';app.innerHTML=authView();return}
- nav.innerHTML=navHtml();app.innerHTML=({grupo:groupView,chat:chatView,eventos:eventsView,estados:statusesView,pessoas:peopleView,perfil:()=>profView(P),admin:adminView})[V]();
+ nav.innerHTML=navHtml();app.innerHTML=({grupo:groupView,chat:chatView,eventos:eventsView,estados:statusesView,feed:()=>window.feedView?feedView():'',pessoas:peopleView,perfil:()=>profView(P),admin:adminView})[V]();
  const b=$('#chatbox');if(b){b.scrollTop=1e9;markRead();barUpd();apUI();window.ConnectChat?.restore()}}
 function authView(){const reg=A==='reg';
  return `<div class="hero"><img class="lg" src="/img/logo-grande.png" alt="Logótipo IMTELC"><h2>IMTELC Connect</h2><p>Ensino médio · 10ª a 13ª classe</p></div>
