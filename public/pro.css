@@ -494,3 +494,8 @@ html[data-pf="ser"] #nav button, html[data-pf="mod"] #nav button, html[data-pf="
 }
 .rxs { gap: 2px; bottom: -20px; }
 .rxc { font-size: 19px; line-height: 24px; }
+
+/* Stickers simples: só a imagem, sem sombra nem cápsula na hora */
+.stk { filter: none !important; }
+.bb:has(.stk), .me .bb:has(.stk) { padding: 0 !important; background: none !important; border: 0 !important; box-shadow: none !important; outline: 0 !important; }
+.bb:has(.stk) small { background: none !important; border: 0 !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; color: var(--m) !important; padding: 0 !important; position: static !important; display: block; text-align: right; text-shadow: none; }
