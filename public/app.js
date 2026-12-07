@@ -210,7 +210,7 @@ async function rec(){if(MR)return recStop(false);
   RI=setInterval(()=>{const x=Math.floor((Date.now()-t0)/1000),e=$('#rt');if(e)e.textContent=Math.floor(x/60)+':'+String(x%60).padStart(2,'0')},250);
   m.onstop=async()=>{clearTimeout(RT);clearInterval(RI);clearInterval(RV);s.getTracks().forEach(x=>x.stop());try{AC&&AC.close()}catch(e){}AC=null;MR=null;recUI(false);if(CAN){CAN=false;return}
    const sec=Math.min(60,Math.max(1,Math.round((Date.now()-t0)/1000))),type=(m.mimeType||'audio/webm').split(';')[0];
-   try{const r=await fetch('/api/audio',{method:'POST',headers:{'Content-Type':type,Authorization:'Bearer '+T},body:new Blob(ch,{type})}),j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.e||'Falha no áudio');await sendTo(tgt,'🎤audio:'+j.id+':'+sec)}catch(e){toast(e.message)}};m.start()}catch(e){MR=null;toast('Sem acesso ao microfone ou gravação não suportada.')}}
+   try{const vo=!!(window.PRO_voAudio&&PRO_voAudio(tgt)),r=await fetch(vo?'/api/vo/audio':'/api/audio',{method:'POST',headers:{'Content-Type':type,Authorization:'Bearer '+T},body:new Blob(ch,{type})}),j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.e||'Falha no áudio');await sendTo(tgt,vo?PRO_voSent(j.id):'🎤audio:'+j.id+':'+sec)}catch(e){toast(e.message)}};m.start()}catch(e){MR=null;toast('Sem acesso ao microfone ou gravação não suportada.')}}
 let GD=null,GV=1;
 const gAv=g=>g.has_photo?`<img class="av" src="/api/groups/${g.id}/img?t=${T}&v=${GV}" alt="">`:`<div class="av">${esc((g.name||'?')[0])}</div>`;
 async function groupInfo(id){try{GD=await api('GET','/groups/'+id);V='grupo';P=id;C=null;render()}catch(e){alert(e.message)}}
