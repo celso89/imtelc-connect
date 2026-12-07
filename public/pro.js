@@ -324,15 +324,15 @@
   function voFetch(ids) {
     if (!ids.length) return;
     api('GET', '/vo/status?ids=' + ids.join(',')).then((r) => {
-      const al = new Set((r && r.alive) || []), now = Date.now();
-      ids.forEach((i) => VO.set(i, { alive: al.has(i), at: now }));
+      const al = new Set((r && r.alive) || []), au = new Set((r && r.aud) || []), now = Date.now();
+      ids.forEach((i) => { const o = VO.get(i); VO.set(i, { alive: al.has(i), at: now, aud: au.has(i) || !!(o && o.aud) }); });
       voPaint(); paintList();
     }).catch(() => {});
   }
   function voCheck(ids) {
     const now = Date.now();
     const need = [...new Set(ids)].filter((i) => { const v = VO.get(i); return !v || (v.alive && now - v.at > 30000); });
-    need.forEach((i) => { const v = VO.get(i); VO.set(i, { alive: v ? v.alive : true, at: now }); });
+    need.forEach((i) => { const v = VO.get(i); VO.set(i, { alive: v ? v.alive : true, at: now, aud: v ? v.aud : false }); });
     if (need.length) voFetch(need);
   }
   function voPaint() {
@@ -345,7 +345,7 @@
       ids.push(id);
       sp.className = 'vo ' + (alive ? 'alive' : 'gone') + (mine ? ' mine' : '');
       sp.dataset.vo = id;
-      sp.innerHTML = `<i class="vo-i">${SV(alive ? ONCE : '<circle cx="12" cy="12" r="9"/><path d="M8.5 12.3l2.4 2.4 4.6-5"/>', 20)}</i><i class="vo-x"><b>${alive ? 'Mensagem privada' : 'Visualização única'}</b><em>${alive ? (mine ? 'Enviada · por abrir' : 'Toca para abrir') : (mine ? 'Aberta' : 'Já aberta')}</em></i>${alive && !mine ? `<i class="vo-g">${SV('<path d="M9 6l6 6-6 6"/>', 18)}</i>` : ''}`;
+      sp.innerHTML = `<i class="vo-i">${SV(alive ? ONCE : '<circle cx="12" cy="12" r="9"/><path d="M8.5 12.3l2.4 2.4 4.6-5"/>', 20)}</i><i class="vo-x"><b>${alive ? (v && v.aud ? 'Áudio privado' : 'Mensagem privada') : (v && v.aud ? 'Áudio de visualização única' : 'Visualização única')}</b><em>${alive ? (mine ? 'Enviada · por abrir' : 'Toca para abrir') : (mine ? 'Aberta' : 'Já aberta')}</em></i>${alive && !mine ? `<i class="vo-g">${SV('<path d="M9 6l6 6-6 6"/>', 18)}</i>` : ''}`;
     });
     voCheck(ids);
   }
@@ -355,6 +355,7 @@
   }
   /* ---- leitor de visualização única (ecrã inteiro) ---- */
   const NAT = () => safe(() => window.IMTELCNative && window.IMTELCNative.secure ? window.IMTELCNative : null);
+  const MICP = '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/>';
   const LOCK = '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>';
   const SHIELD = '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>';
   function voWm() {
@@ -364,25 +365,43 @@
   }
   function voClose() {
     const o = document.getElementById('pro-vov'); if (!o) return;
+    safe(() => { const a = o.querySelector('audio'); if (a) { a.pause(); a.removeAttribute('src'); a.load(); } });
     o.classList.add('out'); const n = NAT(); if (n) safe(() => n.secure(false));
     document.removeEventListener('visibilitychange', voHide); window.removeEventListener('blur', voHide);
     setTimeout(() => o.remove(), 220);
   }
   function voHide() { const o = document.getElementById('pro-vov'); if (o) o.classList.toggle('hid', document.hidden || !document.hasFocus()); }
   window.PRO_voClose = voClose;
+  function voPlayer() {
+    return `<div class="vov-a"><button type="button" class="vov-pl" aria-label="Reproduzir">${SV('<path d="M8 5l11 7-11 7z" fill="currentColor"/>', 30)}</button><div class="vov-bar"><i></i></div><span class="vov-tm">0:00</span></div><audio preload="auto" playsinline></audio>`;
+  }
+  const mmss = (s) => { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  function voAudioInit(o, src) {
+    const a = o.querySelector('audio'), btn = o.querySelector('.vov-pl'), bar = o.querySelector('.vov-bar i'), tm = o.querySelector('.vov-tm');
+    a.src = src; let dur = 0;
+    const PL = SV('<path d="M8 5l11 7-11 7z" fill="currentColor"/>', 30), PA = SV('<path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/>', 30);
+    a.onloadedmetadata = () => { if (isFinite(a.duration)) { dur = a.duration; tm.textContent = mmss(dur); } };
+    a.ontimeupdate = () => { const d = isFinite(a.duration) && a.duration ? a.duration : dur; if (d) bar.style.width = Math.min(100, a.currentTime / d * 100) + '%'; tm.textContent = mmss(a.currentTime) + (d ? ' / ' + mmss(d) : ''); };
+    a.onended = () => { btn.innerHTML = PL; bar.style.width = '100%'; };
+    btn.onclick = () => { if (a.paused) { if (a.ended) a.currentTime = 0; a.play().then(() => { btn.innerHTML = PA; }).catch(() => {}); } else { a.pause(); btn.innerHTML = PL; } };
+  }
+  window.PRO_voAudio = (tgt) => !!(voOn && /^\d+$/.test(String(tgt)));
+  window.PRO_voSent = (id) => { VO.set(id, { alive: true, at: Date.now(), aud: true }); voSet(false); return '🔒1x:' + id; };
+
   window.PRO_voOpen = async function (id) {
     try {
       const r = await api('POST', '/vo/' + id + '/open');
-      VO.set(id, { alive: false, at: Date.now() });
+      VO.set(id, { alive: false, at: Date.now(), aud: !!r.audio });
       const u = safe(() => USERS.find((x) => x.id === C)), nm = u ? u.name : 'Mensagem privada', n = NAT();
       if (n) safe(() => n.secure(true));
       const len = String(r.text || '').length, o = document.createElement('div');
       o.id = 'pro-vov';
       o.innerHTML = `<div class="vov-wm" style="background-image:${voWm()}"></div>
 <div class="vov-top"><span class="vov-k">${SV(ONCE, 16)} Visualização única</span><button type="button" class="vov-x" aria-label="Fechar" onclick="PRO_voClose()">${SV('<path d="M6 6l12 12M18 6L6 18"/>', 22)}</button></div>
-<div class="vov-mid"><div class="vov-c"><div class="vov-from"><i>${SV(LOCK, 18)}</i><span><b>${E(nm)}</b><small>enviou-te uma mensagem privada</small></span></div><p class="vov-t${len < 60 ? ' big' : ''}">${E(r.text)}</p></div></div>
+<div class="vov-mid"><div class="vov-c"><div class="vov-from"><i>${SV(LOCK, 18)}</i><span><b>${E(nm)}</b><small>enviou-te uma mensagem privada</small></span></div>${r.audio ? voPlayer() : `<p class="vov-t${len < 60 ? ' big' : ''}">${E(r.text)}</p>`}</div></div>
 <div class="vov-bot"><p class="vov-n">${SV(SHIELD, 16)}<span>${n ? 'Capturas de ecrã bloqueadas.' : 'Só podes ver uma vez.'} Esta mensagem desaparece ao fechar.</span></p><button type="button" class="vov-b" onclick="PRO_voClose()">Fechar e apagar</button></div>`;
       document.body.appendChild(o);
+      if (r.audio) voAudioInit(o, r.audio);
       document.addEventListener('visibilitychange', voHide); window.addEventListener('blur', voHide);
       voPaint();
     } catch (e) { VO.set(id, { alive: false, at: Date.now() }); voPaint(); toastS(e.message || 'Já foi aberta.'); }
@@ -535,6 +554,47 @@
       }
     }
   }
+
+  /* ======================================================================
+     Notificações no APK (serviço nativo) · ligação do token + abrir a conversa
+     ====================================================================== */
+  let tokSent = null;
+  function syncTok() {
+    const n = NAT(); if (!n || !n.setToken) return;
+    const t = safe(() => localStorage.getItem('tk')) || '';
+    if (t === tokSent) return; tokSent = t; safe(() => n.setToken(t));
+  }
+  window.PRO_nativeOpen = function (tag, tries) {
+    tries = tries || 0;
+    if (typeof ME === 'undefined' || !ME) { if (tries < 40) setTimeout(() => PRO_nativeOpen(tag, tries + 1), 300); return; }
+    let m;
+    safe(() => {
+      if ((m = /^dm(\d+)$/.exec(tag))) openChat(+m[1]);
+      else if ((m = /^g(\d+)$/.exec(tag))) openGroup(+m[1]);
+      else if (tag === 'chat') openChat('g');
+      else if (/^fr/.test(tag)) go('pessoas');
+      else if (/^staff/.test(tag)) go('eventos');
+      else go('chat');
+    });
+  };
+  window.PRO_ntf = function () {
+    const n = NAT(); if (!n) return;
+    const ok = safe(() => n.batteryOk());
+    mbox.innerHTML = `<div class="shx"><div class="grip"></div><h3 class="om-t">Notificações</h3>
+<p class="om-n" style="margin:0 4px 12px">As notificações chegam mesmo com a app fechada: mensagens privadas e de grupos, pedidos de amizade, comunicados e reações.</p>
+<button type="button" class="om-r" onclick="IMTELCNative.notifSettings()"><span class="om-i">${SV('<path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15zM10 20a2 2 0 004 0"/>', 22)}</span><span class="om-x"><b>Som, vibração e canais</b><small>Mensagens, Chat geral, Pedidos e avisos</small></span><span class="om-c" aria-hidden="true">›</span></button>
+<button type="button" class="om-r" onclick="IMTELCNative.batteryOpt();modal.classList.remove('on')"><span class="om-i">${SV('<rect x="3" y="8" width="16" height="9" rx="2"/><path d="M21 11v3M7 12h6"/>', 22)}</span><span class="om-x"><b>Manter sempre ligadas</b><small>${ok ? 'Já está permitido. Nada a fazer.' : 'Recomendado: evita que o telemóvel atrase as notificações'}</small></span><span class="om-c" aria-hidden="true">›</span></button></div>`;
+    modal.classList.add('on');
+  };
+  function ntfRows() {
+    if (!NAT() || typeof V === 'undefined' || V !== 'perfil' || document.getElementById('pro-ntf')) return;
+    const h = $q('#app .shd h2'); const anchor = document.getElementById('pro-look') || document.getElementById('pro-share');
+    if (!h || h.textContent.trim() !== 'Configurações' || !anchor) return;
+    const g = document.createElement('div'); g.className = 'sg'; g.id = 'pro-ntf';
+    g.innerHTML = `<button class="sr" onclick="PRO_ntf()"><span class="ic">${SV('<path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15zM10 20a2 2 0 004 0"/>', 20)}</span><span class="tx"><b>Notificações</b><small>Som, canais e bateria</small></span>${chev}</button>`;
+    anchor.after(g);
+  }
+  syncTok(); setInterval(syncTok, 4000);
   applyLook();
 
   function pinMarks() {
@@ -549,7 +609,7 @@
   if (app) {
     new MutationObserver(() => {
       if (raf) return;
-      raf = requestAnimationFrame(() => { raf = 0; scan(); drawTyp(); settingsExtra(); voButton(); voPaint(); links(); friendReq(); lookRows(); pinMarks(); paintList(); });
+      raf = requestAnimationFrame(() => { raf = 0; scan(); drawTyp(); settingsExtra(); voButton(); voPaint(); links(); friendReq(); lookRows(); ntfRows(); syncTok(); pinMarks(); paintList(); });
     }).observe(app, { childList: true, subtree: true });
   }
   document.addEventListener('scroll', (e) => { if (e.target && e.target.id === 'chatbox') paintDown(); }, true);
