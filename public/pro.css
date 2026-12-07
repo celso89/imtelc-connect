@@ -528,3 +528,11 @@ html[data-pf="ser"] #nav button, html[data-pf="mod"] #nav button, html[data-pf="
 .vov-n { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 12px; color: rgba(255,255,255,.62); font-size: 12.5px; text-align: center; }
 .vov-b { width: 100%; height: 50px; border: 0; border-radius: 16px; font: 700 15px inherit; color: #fff; background: linear-gradient(135deg, #a3203f, #7b1230); cursor: pointer; }
 .vov-b:active { transform: scale(.98); }
+
+/* leitor de áudio de visualização única */
+.vov-a { display: flex; align-items: center; gap: 14px; padding: 6px 0 4px; }
+.vov-pl { flex: none; width: 60px; height: 60px; border-radius: 50%; border: 0; display: grid; place-items: center; color: #fff; background: linear-gradient(135deg, #a3203f, #7b1230); box-shadow: 0 8px 22px rgba(0,0,0,.4); cursor: pointer; }
+.vov-pl:active { transform: scale(.94); }
+.vov-bar { flex: 1; height: 6px; border-radius: 6px; background: rgba(255,255,255,.16); overflow: hidden; }
+.vov-bar i { display: block; height: 100%; width: 0; border-radius: 6px; background: linear-gradient(90deg, #f3b6c4, #fff); }
+.vov-tm { flex: none; min-width: 74px; text-align: right; font: 600 12px var(--mono); color: rgba(255,255,255,.75); }
