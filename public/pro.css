@@ -499,3 +499,32 @@ html[data-pf="ser"] #nav button, html[data-pf="mod"] #nav button, html[data-pf="
 .stk { filter: none !important; }
 .bb:has(.stk), .me .bb:has(.stk) { padding: 0 !important; background: none !important; border: 0 !important; box-shadow: none !important; outline: 0 !important; }
 .bb:has(.stk) small { background: none !important; border: 0 !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; color: var(--m) !important; padding: 0 !important; position: static !important; display: block; text-align: right; text-shadow: none; }
+
+/* ---- Visualização única: balão e leitor ---- */
+.bb > span.vo { min-width: 200px; padding: 4px 2px; gap: 12px; }
+.vo .vo-i { width: 40px; height: 40px; border: 0; background: color-mix(in srgb, currentColor 14%, transparent); }
+.vo.alive .vo-i { animation: voPulse 2.4s ease-in-out infinite; }
+@keyframes voPulse { 0%,100% { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 28%, transparent); } 50% { box-shadow: 0 0 0 7px transparent; } }
+.vo .vo-x { flex: 1; }
+.vo .vo-g { display: grid; place-items: center; opacity: .55; font-style: normal; }
+#pro-vov { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; color: #fff; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; background: radial-gradient(120% 80% at 50% 0%, #4a0d1c 0%, #1a0710 55%, #0b0306 100%); animation: vovIn .25s ease both; transition: opacity .2s; }
+#pro-vov.out { opacity: 0; }
+#pro-vov.hid > :not(.vov-wm) { filter: blur(26px); }
+@keyframes vovIn { from { opacity: 0; transform: scale(1.03); } to { opacity: 1; transform: none; } }
+.vov-wm { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+.vov-top { display: flex; align-items: center; justify-content: space-between; padding: calc(14px + env(safe-area-inset-top, 0px)) 16px 8px; position: relative; z-index: 2; }
+.vov-k { display: inline-flex; align-items: center; gap: 8px; font: 700 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: #f3b6c4; }
+.vov-x { width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(255,255,255,.1); color: #fff; display: grid; place-items: center; cursor: pointer; }
+.vov-mid { flex: 1; display: grid; place-items: center; padding: 10px 18px; overflow-y: auto; position: relative; z-index: 2; }
+.vov-c { width: 100%; max-width: 440px; border-radius: 24px; padding: 20px 20px 24px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14); box-shadow: 0 24px 60px rgba(0,0,0,.45); animation: vovCard .4s .08s cubic-bezier(.2,.9,.3,1) both; }
+@keyframes vovCard { from { opacity: 0; transform: translateY(18px) scale(.97); } to { opacity: 1; transform: none; } }
+.vov-from { display: flex; align-items: center; gap: 12px; padding-bottom: 16px; margin-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,.12); }
+.vov-from i { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.12); font-style: normal; }
+.vov-from b { display: block; font-size: 15px; }
+.vov-from small { color: rgba(255,255,255,.62); font-size: 12.5px; }
+.vov-t { margin: 0; font-size: 19px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
+.vov-t.big { font-size: 26px; line-height: 1.3; font-weight: 600; }
+.vov-bot { padding: 10px 18px calc(18px + env(safe-area-inset-bottom, 0px)); position: relative; z-index: 2; }
+.vov-n { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 12px; color: rgba(255,255,255,.62); font-size: 12.5px; text-align: center; }
+.vov-b { width: 100%; height: 50px; border: 0; border-radius: 16px; font: 700 15px inherit; color: #fff; background: linear-gradient(135deg, #a3203f, #7b1230); cursor: pointer; }
+.vov-b:active { transform: scale(.98); }
