@@ -6,7 +6,11 @@ const q = async (s, a = []) => (await pool.query(s, a)).rows;
 // ---- Notificações push (chegam mesmo com o site fechado) ----
 let wp = null; try { wp = require('web-push'); wp.setVapidDetails(process.env.VAPID_SUBJECT || 'mailto:celsomartinho.008@gmail.com', process.env.VAPID_PUBLIC, process.env.VAPID_PRIVATE); } catch (e) { console.error('push desligado:', e.message); wp = null; }
 const preview = b => { const r = /^↩️ Estado (?:\d+ (?:foto|txt) )?“[^”]*”: ([\s\S]*)$/.exec(String(b)); return r ? 'Respondeu ao teu estado: ' + r[1].slice(0, 80) : pv0(b); }, pv0 = b => /^🔒1x:/.test(b) ? '🔒 Mensagem de visualização única' : /^🎤audio:/.test(b) ? '🎤 Mensagem de voz' : /^::stk:/.test(b) ? '🖼️ Sticker' : String(b).slice(0, 100);
-const push = async (ids, p) => { if (!wp || !ids.length) return; try { const subs = await q('SELECT id,endpoint,p256dh,auth FROM push_subs WHERE user_id=ANY($1::int[])', [ids]), data = JSON.stringify(p);
+// ---- Notificações nativas do APK: caixa de entrada em memória + long-polling (não toca na base de dados) ----
+const inbox = new Map(), waiters = new Map(); let nseq = Date.now() * 1000;
+const enq = (ids, p) => { try { for (const id of ids) { const l = inbox.get(id) || []; l.push({ n: ++nseq, title: p.title, body: p.body, tag: p.tag || '', at: Date.now() }); while (l.length > 60) l.shift(); inbox.set(id, l); const w = waiters.get(id); if (w) { waiters.delete(id); w.forEach(f => f()); } } } catch (e) { console.error('enq:', e.message); } };
+setInterval(() => { const lim = Date.now() - 600000; for (const [id, l] of inbox) { const k = l.filter(x => x.at > lim); k.length ? inbox.set(id, k) : inbox.delete(id); } }, 60000);
+const push = async (ids, p) => { enq(ids, p); return wpOnly(ids, p); }, wpOnly = async (ids, p) => { if (!wp || !ids.length) return; try { const subs = await q('SELECT id,endpoint,p256dh,auth FROM push_subs WHERE user_id=ANY($1::int[])', [ids]), data = JSON.stringify(p);
   await Promise.all(subs.map(x => wp.sendNotification({ endpoint: x.endpoint, keys: { p256dh: x.p256dh, auth: x.auth } }, data, { TTL: 86400 }).catch(e => { if ([404, 410].includes(e.statusCode)) return q('DELETE FROM push_subs WHERE id=$1', [x.id]); console.error('push:', e.statusCode || e.message); }))); } catch (e) { console.error('push:', e.message); } };
 // ---- Base de dados: só ADICIONA (não mexe em users, messages, dms, friendships, likes) ----
 const ready = (async () => {
@@ -137,6 +141,17 @@ app.post('/api/like/:id', auth, wrap(async (rq, rs) => {
   io.emit('refresh'); rs.json({ ok: 1 });
 }));
 // ---- Push: chave pública, subscrever e cancelar ----
+app.get('/api/notif/poll', auth, wrap(async (rq, rs) => {
+  const id = rq.u.id, after = +rq.query.after;
+  if (!(after >= 0)) return rs.json({ items: [], last: nseq });
+  const get = () => (inbox.get(id) || []).filter(x => x.n > after);
+  let items = get(); if (!items.length) {
+    await new Promise(res => { let done = false; const f = () => { if (!done) { done = true; clearTimeout(t); const w = waiters.get(id); if (w) { w.delete(f); if (!w.size) waiters.delete(id); } res(); } }, t = setTimeout(f, 25000);
+      const w = waiters.get(id) || new Set(); w.add(f); waiters.set(id, w); rq.on('close', f); });
+    items = get();
+  }
+  rs.json({ items: items.slice(-30).map(x => ({ n: x.n, title: x.title, body: x.body, tag: x.tag })), last: items.length ? items[items.length - 1].n : after });
+}));
 app.get('/api/push/key', (rq, rs) => rs.json({ key: wp ? process.env.VAPID_PUBLIC : null }));
 app.post('/api/push/subscribe', auth, wrap(async (rq, rs) => {
   const x = rq.body || {}, k = x.keys || {}; if (!/^https:\/\//.test(x.endpoint || '') || !k.p256dh || !k.auth) return err(rs, 400, 'Subscrição inválida.');
@@ -252,17 +267,22 @@ app.post('/api/vo', auth, wrap(async (rq, rs) => {
   if (!active(rq, rs)) return; const t = String(rq.body.text || '').trim().slice(0, 300); if (!t) return err(rs, 400, 'Mensagem vazia.');
   const [m] = await q('INSERT INTO media(user_id,mime,data,expires_at) VALUES($1,$2,$3,now()+interval \'24 hours\') RETURNING id', [rq.u.id, 'text/vo', Buffer.from(t, 'utf8')]); rs.json({ id: m.id });
 }));
+app.post('/api/vo/audio', auth, express.raw({ type: 'audio/*', limit: '900kb' }), wrap(async (rq, rs) => {
+  if (!active(rq, rs)) return; if (!Buffer.isBuffer(rq.body) || !rq.body.length) return err(rs, 400, 'Áudio vazio.');
+  const sub = (/^audio\/([a-z0-9.+-]{1,20})/i.exec(rq.headers['content-type'] || '') || [])[1] || 'webm';
+  const [m] = await q('INSERT INTO media(user_id,mime,data,expires_at) VALUES($1,$2,$3,now()+interval \'24 hours\') RETURNING id', [rq.u.id, 'voa/' + sub, rq.body]); rs.json({ id: m.id });
+}));
 app.get('/api/vo/status', auth, wrap(async (rq, rs) => {
   const ids = String(rq.query.ids || '').split(',').map(Number).filter(Number.isSafeInteger).slice(0, 40); if (!ids.length) return rs.json({ alive: [] });
-  const r = await q(`SELECT a.id FROM media a WHERE a.mime='text/vo' AND a.expires_at>now() AND a.id=ANY($1::bigint[]) AND (a.user_id=$2 OR EXISTS (SELECT 1 FROM dms d WHERE d.to_id=$2 AND d.from_id=a.user_id AND d.body='🔒1x:'||a.id))`, [ids, rq.u.id]); rs.json({ alive: r.map(x => +x.id) });
+  const r = await q(`SELECT a.id,(a.mime LIKE 'voa/%') aud FROM media a WHERE (a.mime='text/vo' OR a.mime LIKE 'voa/%') AND a.expires_at>now() AND a.id=ANY($1::bigint[]) AND (a.user_id=$2 OR EXISTS (SELECT 1 FROM dms d WHERE d.to_id=$2 AND d.from_id=a.user_id AND d.body='🔒1x:'||a.id))`, [ids, rq.u.id]); rs.json({ alive: r.map(x => +x.id), aud: r.filter(x => x.aud).map(x => +x.id) });
 }));
 app.post('/api/vo/:id/open', auth, wrap(async (rq, rs) => {
   if (!active(rq, rs)) return; const id = +rq.params.id; if (!Number.isSafeInteger(id)) return err(rs, 400, 'Mensagem inválida.');
-  const [m] = await q('SELECT user_id FROM media WHERE id=$1 AND mime=$2 AND expires_at>now()', [id, 'text/vo']); if (!m) return err(rs, 410, 'Esta mensagem já foi aberta.');
+  const [m] = await q("SELECT user_id FROM media WHERE id=$1 AND (mime='text/vo' OR mime LIKE 'voa/%') AND expires_at>now()", [id]); if (!m) return err(rs, 410, 'Esta mensagem já foi aberta.');
   if (m.user_id === rq.u.id) return err(rs, 400, 'Só o destinatário pode abrir.');
   const [ok] = await q('SELECT 1 AS x FROM dms WHERE to_id=$1 AND from_id=$2 AND body=$3 LIMIT 1', [rq.u.id, m.user_id, '🔒1x:' + id]); if (!ok) return err(rs, 403, 'Sem acesso.');
-  const [d] = await q('DELETE FROM media WHERE id=$1 AND mime=$2 RETURNING data', [id, 'text/vo']); if (!d) return err(rs, 410, 'Esta mensagem já foi aberta.');
-  io.to('u' + m.user_id).emit('vo', { id }); rs.json({ text: Buffer.from(d.data).toString('utf8') });
+  const [d] = await q("DELETE FROM media WHERE id=$1 AND (mime='text/vo' OR mime LIKE 'voa/%') RETURNING data,mime", [id]); if (!d) return err(rs, 410, 'Esta mensagem já foi aberta.');
+  io.to('u' + m.user_id).emit('vo', { id }); if (/^voa\//.test(d.mime)) return rs.json({ audio: 'data:audio/' + d.mime.slice(4) + ';base64,' + Buffer.from(d.data).toString('base64') }); rs.json({ text: Buffer.from(d.data).toString('utf8') });
 }));
 app.get('/api/audio/:id', auth, wrap(async (rq, rs) => {
   const [m] = /^\d+$/.test(rq.params.id) ? [await media.get(+rq.params.id, rq.u.id, true)] : []; if (!m) return rs.status(404).end();
@@ -422,7 +442,7 @@ app.post('/api/staff/posts', auth, staff, wrap(async (rq, rs) => {
   if (b.image && (!/^data:image\/(jpeg|png|webp);base64,/.test(b.image) || b.image.length > 600000)) return err(rs, 400, 'Imagem inválida ou demasiado grande.');
   const [e] = await q('INSERT INTO events(user_id,title,body,image,starts_at,kind) VALUES($1,$2,$3,$4,$5,$6) RETURNING id', [rq.u.id, t, String(b.body || '').trim().slice(0, 1000), b.image || null, b.starts_at || null, k]);
   io.emit('refresh');
-  q('SELECT DISTINCT user_id FROM push_subs WHERE user_id<>$1', [rq.u.id]).then(r => push(r.map(x => x.user_id), { title: k === 'atividade' ? '🎯 Nova atividade' : '📢 Comunicado da direção', body: t, tag: 'staff' + e.id })).catch(console.error);
+  q("SELECT id FROM users WHERE id<>$1 AND status NOT IN ('suspenso','banido')", [rq.u.id]).then(r => enq(r.map(x => x.id), { title: k === 'atividade' ? '🎯 Nova atividade' : '📢 Comunicado da direção', body: t, tag: 'staff' + e.id })).catch(console.error); q('SELECT DISTINCT user_id FROM push_subs WHERE user_id<>$1', [rq.u.id]).then(r => wpOnly(r.map(x => x.user_id), { title: k === 'atividade' ? '🎯 Nova atividade' : '📢 Comunicado da direção', body: t, tag: 'staff' + e.id })).catch(console.error);
   rs.json({ ok: 1, id: e.id });
 }));
 app.delete('/api/staff/posts/:id', auth, staff, wrap(async (rq, rs) => {
@@ -440,7 +460,7 @@ io.on('connection', async s => {
   s.join('u' + s.u.id); (await q('SELECT group_id g FROM group_members WHERE user_id=$1', [s.u.id])).forEach(r => s.join('grp' + r.g)); online();
   q('UPDATE dms SET delivered_at=now() WHERE to_id=$1 AND delivered_at IS NULL RETURNING id,from_id', [s.u.id]).then(r => { const by = {}; r.forEach(x => (by[x.from_id] = by[x.from_id] || []).push(x.id)); Object.entries(by).forEach(([f, ids]) => io.to('u' + f).emit('dmdelivered', { to: s.u.id, ids })); }).catch(console.error);
   let last = 0; s.on('msg', async x => { try { if (Date.now() - last < 600) return; last = Date.now(); const [u] = await q('SELECT status FROM users WHERE id=$1', [s.u.id]); if (u.status !== 'ativo') return s.emit('blocked'); const o = x && typeof x === 'object' ? x : { body: x }, b = String(o.body || '').trim().slice(0, 300); if (!b || !(await media.canSend(b, s.u.id))) return;
-    const [m] = await q('INSERT INTO messages(user_id,body,reply_to,fwd) VALUES($1,$2,$3,$4) RETURNING id,user_id,body,created_at,reply_to,edited,fwd', [s.u.id, b, rid(o.reply_to), !!o.fwd]); io.emit('msg', { ...m, name: s.u.name }); q('SELECT DISTINCT user_id FROM push_subs WHERE user_id<>$1', [s.u.id]).then(r => push(r.map(x => x.user_id), { title: 'Chat geral · ' + s.u.name, body: preview(b), tag: 'chat' })).catch(console.error); } catch (e) { console.error(e); } });
+    const [m] = await q('INSERT INTO messages(user_id,body,reply_to,fwd) VALUES($1,$2,$3,$4) RETURNING id,user_id,body,created_at,reply_to,edited,fwd', [s.u.id, b, rid(o.reply_to), !!o.fwd]); io.emit('msg', { ...m, name: s.u.name }); q("SELECT id FROM users WHERE id<>$1 AND status NOT IN ('suspenso','banido')", [s.u.id]).then(r => enq(r.map(x => x.id), { title: 'Chat geral · ' + s.u.name, body: preview(b), tag: 'chat' })).catch(console.error); q('SELECT DISTINCT user_id FROM push_subs WHERE user_id<>$1', [s.u.id]).then(r => wpOnly(r.map(x => x.user_id), { title: 'Chat geral · ' + s.u.name, body: preview(b), tag: 'chat' })).catch(console.error); } catch (e) { console.error(e); } });
   let lt = 0; s.on('typing', x => { try { const now = Date.now(); if (now - lt < 1200) return; lt = now; const r = String(x && x.room || ''), me = s.u.id;
     if (r === 'g') s.broadcast.emit('typing', { room: 'g', uid: me });
     else if (/^G\d+$/.test(r)) { if (s.rooms.has('grp' + r.slice(1))) s.to('grp' + r.slice(1)).emit('typing', { room: r, uid: me }); }
