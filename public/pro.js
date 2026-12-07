@@ -345,7 +345,7 @@
       ids.push(id);
       sp.className = 'vo ' + (alive ? 'alive' : 'gone') + (mine ? ' mine' : '');
       sp.dataset.vo = id;
-      sp.innerHTML = `<i class="vo-i">${SV(ONCE, 20)}</i><i class="vo-x"><b>Visualização única</b><em>${alive ? (mine ? 'Enviada · por abrir' : 'Toca para abrir') : (mine ? 'Aberta' : 'Já aberta')}</em></i>`;
+      sp.innerHTML = `<i class="vo-i">${SV(alive ? ONCE : '<circle cx="12" cy="12" r="9"/><path d="M8.5 12.3l2.4 2.4 4.6-5"/>', 20)}</i><i class="vo-x"><b>${alive ? 'Mensagem privada' : 'Visualização única'}</b><em>${alive ? (mine ? 'Enviada · por abrir' : 'Toca para abrir') : (mine ? 'Aberta' : 'Já aberta')}</em></i>${alive && !mine ? `<i class="vo-g">${SV('<path d="M9 6l6 6-6 6"/>', 18)}</i>` : ''}`;
     });
     voCheck(ids);
   }
@@ -353,12 +353,38 @@
     document.querySelectorAll('#chatbox .qt, .rpb .rx span').forEach((p) => { if (p.textContent.indexOf('🔒1x:') > -1) p.innerHTML = p.innerHTML.replace(/🔒1x:\d+/, SV(ONCE, 14).replace('<svg', '<svg class="vo-s"') + ' Visualização única'); });
     document.querySelectorAll('.ci .pv').forEach((p) => { if (p.textContent.indexOf('🔒1x:') > -1) p.innerHTML = p.innerHTML.replace(/🔒1x:\d+/, SV(ONCE, 14).replace('<svg', '<svg class="vo-s"') + ' Visualização única'); });
   }
+  /* ---- leitor de visualização única (ecrã inteiro) ---- */
+  const NAT = () => safe(() => window.IMTELCNative && window.IMTELCNative.secure ? window.IMTELCNative : null);
+  const LOCK = '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>';
+  const SHIELD = '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>';
+  function voWm() {
+    const t = E(((ME && ME.name) || 'IMTELC') + ' · ' + new Date().toLocaleDateString('pt-PT'));
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="220" height="130"><text x="10" y="80" transform="rotate(-24 110 65)" font-family="monospace" font-size="13" fill="white" fill-opacity=".09">${t}</text></svg>`;
+    return 'url("data:image/svg+xml;utf8,' + encodeURIComponent(svg) + '")';
+  }
+  function voClose() {
+    const o = document.getElementById('pro-vov'); if (!o) return;
+    o.classList.add('out'); const n = NAT(); if (n) safe(() => n.secure(false));
+    document.removeEventListener('visibilitychange', voHide); window.removeEventListener('blur', voHide);
+    setTimeout(() => o.remove(), 220);
+  }
+  function voHide() { const o = document.getElementById('pro-vov'); if (o) o.classList.toggle('hid', document.hidden || !document.hasFocus()); }
+  window.PRO_voClose = voClose;
   window.PRO_voOpen = async function (id) {
     try {
       const r = await api('POST', '/vo/' + id + '/open');
       VO.set(id, { alive: false, at: Date.now() });
-      mbox.innerHTML = `<div class="shx voview"><div class="grip"></div><div class="vv-k">${SV(ONCE, 18)} Visualização única</div><p class="vv-t">${E(r.text)}</p><p class="vv-n">Esta mensagem desaparece ao fechar e não pode ser aberta outra vez.</p><button class="b vv-b" type="button" onclick="modal.classList.remove('on')">Fechar</button></div>`;
-      modal.classList.add('on'); voPaint();
+      const u = safe(() => USERS.find((x) => x.id === C)), nm = u ? u.name : 'Mensagem privada', n = NAT();
+      if (n) safe(() => n.secure(true));
+      const len = String(r.text || '').length, o = document.createElement('div');
+      o.id = 'pro-vov';
+      o.innerHTML = `<div class="vov-wm" style="background-image:${voWm()}"></div>
+<div class="vov-top"><span class="vov-k">${SV(ONCE, 16)} Visualização única</span><button type="button" class="vov-x" aria-label="Fechar" onclick="PRO_voClose()">${SV('<path d="M6 6l12 12M18 6L6 18"/>', 22)}</button></div>
+<div class="vov-mid"><div class="vov-c"><div class="vov-from"><i>${SV(LOCK, 18)}</i><span><b>${E(nm)}</b><small>enviou-te uma mensagem privada</small></span></div><p class="vov-t${len < 60 ? ' big' : ''}">${E(r.text)}</p></div></div>
+<div class="vov-bot"><p class="vov-n">${SV(SHIELD, 16)}<span>${n ? 'Capturas de ecrã bloqueadas.' : 'Só podes ver uma vez.'} Esta mensagem desaparece ao fechar.</span></p><button type="button" class="vov-b" onclick="PRO_voClose()">Fechar e apagar</button></div>`;
+      document.body.appendChild(o);
+      document.addEventListener('visibilitychange', voHide); window.addEventListener('blur', voHide);
+      voPaint();
     } catch (e) { VO.set(id, { alive: false, at: Date.now() }); voPaint(); toastS(e.message || 'Já foi aberta.'); }
   };
   document.addEventListener('click', (e) => {
