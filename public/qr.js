@@ -39,11 +39,12 @@
 
   async function styleQr() {
     const host = document.getElementById('qr'); if (!host) return;
-    let model; try { const tmp = document.createElement('div'); model = new QRCode(tmp, { text: location.origin + '/', width: 256, height: 256, correctLevel: QRCode.CorrectLevel.H })._oQRCode; } catch (e) { return; }
-    if (!model || !model.getModuleCount) return; // mantém o QR simples se a biblioteca for diferente
+    const show = () => { host.style.visibility = ''; host.style.minHeight = ''; };
+    let model; try { const tmp = document.createElement('div'); model = new QRCode(tmp, { text: location.origin + '/', width: 256, height: 256, correctLevel: QRCode.CorrectLevel.H })._oQRCode; } catch (e) { return show(); }
+    if (!model || !model.getModuleCount) return show(); // mantém o QR simples se a biblioteca for diferente
     const logo = await loadImg('/img/qr-logo.png').catch(() => null);
     if (!document.getElementById('qr')) return;
-    const cv = draw(model, logo); host.innerHTML = ''; host.appendChild(cv);
+    const cv = draw(model, logo); host.innerHTML = ''; host.appendChild(cv); show();
     if (document.getElementById('qr-save')) return;
     const b = document.createElement('button'); b.id = 'qr-save'; b.className = 'b s sm'; b.style.marginTop = '8px'; b.textContent = '⬇️ Guardar imagem do QR';
     b.onclick = () => cv.toBlob(async blob => {
@@ -53,5 +54,6 @@
     }, 'image/png');
     host.after(b);
   }
-  try { const _sh = share; share = function () { _sh.apply(this, arguments); styleQr(); }; } catch (e) {}
+  loadImg('/img/qr-logo.png').catch(() => null);
+  try { const _sh = share; share = function () { _sh.apply(this, arguments); const h = document.getElementById('qr'); if (h) { h.style.visibility = 'hidden'; h.style.minHeight = '256px'; } styleQr(); }; } catch (e) {}
 })();
