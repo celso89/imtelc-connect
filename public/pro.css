@@ -832,3 +832,15 @@ html[data-pt="black"] .pf-hero, html[data-pt="black"] .pf-stats div, html[data-p
 .pf-cv.has .pf-cx { display: grid; }
 
 html.no-ast button.imc-guia-fab, html.no-ast button.imc-guia-in-chat { display: none !important; }
+
+/* ---- novos temas ---- */
+html[data-pt="ocean"]:root { --v: #0f4c9c; --v2: #1f6fd1; --o: #1f6fd1; --bg: #eef5fc; --card: #ffffff; --l: #d9e6f5; --m: #5d6f86; --t: #0f1b2d; --gl-bg: none; }
+html[data-pt="forest"]:root { --v: #115c35; --v2: #1f8a52; --o: #1f8a52; --bg: #eff7f1; --card: #ffffff; --l: #d8eadd; --m: #5b6f60; --t: #10201a; --gl-bg: none; }
+html[data-pt="violet"]:root { --v: #4d238f; --v2: #7a3fd1; --o: #7a3fd1; --bg: #f5f0fc; --card: #ffffff; --l: #e5daf5; --m: #6a5f7d; --t: #1c1230; --gl-bg: none; }
+html[data-pt="sunset"]:root { --v: #a8400f; --v2: #e2602a; --o: #e2602a; --bg: #fdf3ec; --card: #ffffff; --l: #f5e1d3; --m: #7d6657; --t: #2a160c; --gl-bg: none; }
+html[data-pt="rose"]:root { --v: #a3164f; --v2: #d6336c; --o: #d6336c; --bg: #fdf0f4; --card: #ffffff; --l: #f6dbe4; --m: #7d5f6b; --t: #2a0f1a; --gl-bg: none; }
+html[data-pt="night"]:root { --v: #2f5fb8; --v2: #4c82e6; --o: #6ea8ff; --bg: #0b1220; --card: #141d33; --l: #1f2c4a; --m: #8e9bb8; --t: #e8eefc; --gl-bg: none; color-scheme: dark; }
+html[data-pt="night"] .au-top h1 span, html[data-pt="night"] .vv-k, html[data-pt="night"] .pm-go b, html[data-pt="night"] #nav button.on, html[data-pt="night"] .au-tabs button.on { color: var(--o); }
+html[data-pt="night"] #nav button.on::before, html[data-pt="night"] .au-tabs button.on::after { background: var(--o); }
+html[data-pt="night"] .cpill, html[data-pt="night"] #nav { background: #0e162a !important; }
+html[data-pt="night"] #modal:has(.shx) #mbox { background: #121a2e; }
