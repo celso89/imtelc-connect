@@ -67,3 +67,30 @@
 #sv .svb i b{background:#fff}
 #sv .svt{background-image:radial-gradient(120% 90% at 20% 0%,rgba(255,255,255,.16),transparent 60%)}
 html[data-pt="black"] .fd-n,html[data-pt="black"] .fd-p{background:#121212;border-color:#262626}
+
+/* ---- feed mais moderno ---- */
+.fd-n,.fd-p{border:0;border-radius:24px;box-shadow:0 1px 2px rgba(20,10,15,.05),0 10px 28px -14px rgba(20,10,15,.22)}
+.fd-p{padding:14px 14px 6px;margin-bottom:14px}
+.fd-n{padding:14px}
+.fd-nr textarea{border-radius:18px!important;min-height:46px;padding:12px 16px!important;background:color-mix(in srgb,var(--v2) 7%,var(--card))!important;transition:box-shadow .2s}
+.fd-nr textarea:focus{outline:0;box-shadow:0 0 0 2px color-mix(in srgb,var(--v2) 45%,transparent)}
+.fd-pb{padding:10px 20px;box-shadow:0 6px 16px -6px color-mix(in srgb,var(--v2) 70%,transparent)}
+.fd-u .av{width:46px;height:46px;box-shadow:0 0 0 2px var(--card),0 0 0 4px color-mix(in srgb,var(--v2) 35%,transparent)}
+.fd-u b{font-size:15.5px;letter-spacing:-.01em}
+.fd-u small{font-size:12px}
+.fd-b{font-size:16px;line-height:1.5;padding:12px 2px 8px}
+.fd-p:has(.fd-b.big){background:linear-gradient(145deg,color-mix(in srgb,var(--v2) 13%,var(--card)),var(--card) 62%)}
+.fd-b.big{font-size:23px;line-height:1.28;font-weight:700;letter-spacing:-.015em;padding:18px 4px 14px}
+.fd-lc svg{width:22px;height:22px}
+.fd-a{border-top:0;margin:6px 0 2px;padding:4px;gap:4px;background:color-mix(in srgb,var(--m) 8%,transparent);border-radius:16px}
+.fd-a button{padding:10px 0;border-radius:12px}
+.fd-a button.on{background:color-mix(in srgb,var(--v2) 12%,var(--card))}
+.fd-cm{border-top:0;margin:4px -2px 0;padding:8px 2px 10px}
+.fd-bb{border-radius:18px 18px 18px 6px;background:color-mix(in srgb,var(--m) 9%,var(--card))}
+.fd-ni input{background:color-mix(in srgb,var(--m) 9%,var(--card))!important;border:0!important}
+.fd-em{padding:56px 20px}
+.fd-em b{font-size:17px}
+.strail{gap:16px}
+.fd-sk i{border-radius:24px}
+html[data-pt="black"] .fd-n,html[data-pt="black"] .fd-p,html[data-pt="night"] .fd-n,html[data-pt="night"] .fd-p{box-shadow:none}
+html[data-pt="night"] .fd-n,html[data-pt="night"] .fd-p{background:var(--card);border:1px solid var(--l)}
