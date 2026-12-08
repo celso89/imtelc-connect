@@ -689,6 +689,34 @@ ${r(`PRO_clHide('${key}')`, CL_EYEX, hi ? 'Mostrar na lista' : 'Ocultar', hi ? '
   }
   setInterval(clSync, 5000);
 
+
+  /* ======================================================================
+     Pessoas: cartões mais limpos, secções (pedidos · amigos · todos)
+     ====================================================================== */
+  function ppCard(u) {
+    const tag = u.owner ? 'Fundador' : u.role === 'admin' ? 'Admin' : u.role === 'mod' ? 'Moderador' : '';
+    const ex = (u.estados || []).slice(0, 2).map((e) => `<span class="pp-g">${E(e)}</span>`).join('');
+    const rb = u.rel === 'amigos' ? `<span class="pp-ok">${SV('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 16)}Amigos</span>`
+      : u.rel === 'enviado' ? `<span class="pp-wt">${SV('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', 15)}Enviado</span>`
+      : u.rel === 'recebido' ? `<button type="button" class="pp-b ok" onclick="friend(${u.id})">Aceitar</button>`
+      : `<button type="button" class="pp-b" onclick="friend(${u.id})">${SV('<path d="M12 5v14M5 12h14"/>', 15)}Amizade</button>`;
+    return `<div class="card pp"><div class="row pp-m" onclick="go('perfil',${u.id})">${avatar(u)}<div class="pp-t"><b>${E(u.name)}${tag ? `<em>${tag}</em>` : ''}</b><small>${E(u.curso)} · ${u.classe}ª · sala ${E(u.sala || '-')}</small>${u.estado ? `<span class="pp-s">${E(u.estado)}</span>` : ''}${ex ? `<span class="pp-gs">${ex}</span>` : ''}</div><span class="pp-a" onclick="event.stopPropagation()">${rb}</span></div></div>`;
+  }
+  window.plist = function () {
+    const f = (typeof QS === 'string' ? QS : '').toLowerCase();
+    const l = USERS.filter((u) => u.id !== ME.id && u.name.toLowerCase().includes(f) && (!QC || u.classe === QC)).sort((a, b) => a.name.localeCompare(b.name, 'pt'));
+    if (!l.length) return '<div class="fd-em"><b>Ninguém encontrado</b><span>Experimenta outro nome ou classe.</span></div>';
+    const sec = (t, a) => a.length ? `<div class="pp-h"><span>${t}</span><em>${a.length}</em></div>${a.map(ppCard).join('')}` : '';
+    const rq = l.filter((u) => u.rel === 'recebido'), am = l.filter((u) => u.rel === 'amigos'), ot = l.filter((u) => u.rel !== 'recebido' && u.rel !== 'amigos');
+    return sec('Pedidos de amizade', rq) + sec('Amigos', am) + sec(rq.length || am.length ? 'Outras pessoas' : 'Todos', ot);
+  };
+  window.peopleView = function () {
+    return `<h2 style="margin:4px 0 8px">Pessoas</h2>
+<label class="pp-q">${SV('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>', 18)}<input type="search" placeholder="Procurar por nome" value="${E(QS)}" oninput="QS=this.value;$('#pl').innerHTML=plist()"></label>
+<div class="pp-fl" role="tablist">${[[0, 'Todas'], ...CL.map((c) => [c, c + 'ª'])].map(([c, x]) => `<button type="button" role="tab" aria-selected="${QC === c}" class="${QC === c ? 'on' : ''}" onclick="QC=${c};render()">${x}</button>`).join('')}</div>
+<div class="sep"><b>${USERS.length - 1}</b> membros</div><div id="pl">${plist()}</div>`;
+  };
+
   /* ---------- Observadores ---------- */
   let raf = 0;
   const app = document.getElementById('app');
