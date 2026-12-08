@@ -2,7 +2,7 @@
    Ficheiro novo e independente: usa as funções globais do app.js (api, esc, avatar, ST, USERS, ME…). */
 (function () {
   'use strict';
-  let FD = null, FL = false, OPEN = {}, CM = {}, EXP = {};
+  let FD = null, FL = false, OPEN = {}, CM = {}, EXP = {}, FT = 0, SIG = '', SEEN = new Set();
   const svg = (p, s = 20, w = 1.8) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
   const I = {
     like: '<path d="M7 11v9H4v-9zM7 11l4-7c1.7 0 2.7 1.2 2.4 2.8L13 9h5.2a2 2 0 011.97 2.35l-1.2 7A2 2 0 0117 20H7"/>',
@@ -51,7 +51,8 @@
   function post(p) {
     const own = p.user_id === ME.id, can = own || ['admin', 'mod'].includes(ME.role), long = p.body.length > 320 && !EXP[p.id];
     const txt = long ? body(p.body.slice(0, 300).trimEnd()) + '… <button type="button" class="fd-mr" onclick="PRO_fdExp(' + p.id + ')">Ver mais</button>' : body(p.body);
-    return `<article class="fd-p" id="fp${p.id}" data-id="${p.id}">
+    const old = SEEN.has(p.id); SEEN.add(p.id);
+    return `<article class="fd-p${old ? ' old' : ''}" id="fp${p.id}" data-id="${p.id}">
  <div class="fd-h"><button type="button" class="fd-u" onclick="go('perfil',${p.user_id})">${av(p.user_id, p.name)}<span><b>${esc(p.name)}${role(p.role) ? `<em>${role(p.role)}</em>` : ''}</b><small>${fago(p.created_at)}</small></span></button>${can ? `<button type="button" class="fd-x" onclick="PRO_fdMenu(${p.id})" aria-label="Opções">${svg(I.more, 22)}</button>` : ''}</div>
  <div class="fd-b${p.body.length < 90 && !/\n/.test(p.body) ? ' big' : ''}">${txt}</div>
  <div class="fd-c"><span class="fd-lc">${p.likes ? svg(I.like, 13, 2) + ' ' + p.likes : ''}</span><button type="button" class="fd-cc" onclick="PRO_fdCom(${p.id})">${p.comments ? p.comments + (p.comments === 1 ? ' comentário' : ' comentários') : ''}</button></div>
@@ -63,20 +64,28 @@
     if (!FD.length) return `<div class="fd-em">${svg(I.feed, 34, 1.5)}<b>Ainda não há publicações</b><span>Sê o primeiro a partilhar algo com a escola.</span></div>`;
     return FD.map(post).join('');
   }
-  const paint = () => { const l = document.getElementById('fdl'); if (!l) return; l.innerHTML = list(); Object.keys(OPEN).forEach(id => OPEN[id] && cPaint(+id)); };
+  const sig = () => FD === null ? 'null' : FD.map(p => p.id + ':' + p.likes + ':' + p.comments + ':' + (p.liked ? 1 : 0) + ':' + (EXP[p.id] ? 1 : 0)).join('|') + '#' + Object.keys(OPEN).filter(k => OPEN[k]).join(',');
+  const paint = (force) => {
+    const l = document.getElementById('fdl'); if (!l) return;
+    const s = sig(); if (!force && l.dataset.sig === s && l.children.length) return;
+    const st = l.closest('#app') ? l.closest('#app').scrollTop : 0, sy = window.scrollY;
+    l.innerHTML = list(); l.dataset.sig = s;
+    Object.keys(OPEN).forEach(id => OPEN[id] && cPaint(+id));
+    const a = l.closest('#app'); if (a) a.scrollTop = st; if (window.scrollY !== sy) window.scrollTo(0, sy);
+  };
 
   window.feedView = function () {
-    if (!FL) load();
+    if (!FL && (FD === null || Date.now() - FT > 30000)) load();
     const n = (ME.name || '').split(' ')[0];
     return `<div class="fd"><h2 class="fd-t">Feed</h2>${rail()}
  ${can() ? `<section class="fd-n"><div class="fd-nr">${av(ME.id, ME.name)}<textarea id="fdt" rows="1" maxlength="1000" placeholder="Em que estás a pensar, ${esc(n)}?" oninput="PRO_fdIn(this)"></textarea></div><div class="fd-nb" id="fdnb" hidden><small id="fdct">0/1000</small><button type="button" class="fd-pb" id="fdpb" onclick="PRO_fdPost()" disabled>${svg(I.send, 16)}Publicar</button></div></section>` : '<p class="warn">Estás castigado: não podes publicar.</p>'}
- <div id="fdl">${list()}</div></div>`;
+ <div id="fdl" data-sig="${sig()}">${list()}</div></div>`;
   };
 
   async function load() {
     FL = true;
     try { FD = await api('GET', '/feed'); } catch (e) { FD = FD || []; }
-    FL = false; paint();
+    FL = false; FT = Date.now(); paint();
   }
 
   window.PRO_fdIn = t => {
