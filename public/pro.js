@@ -824,6 +824,28 @@ ${tg ? `<div class="card pf-c"><h3>Como se descreve</h3><div class="pf-ts">${tg}
 ${can() ? '' : '<p class="warn">Estás castigado: não podes enviar mensagens.</p>'}</div>`;
   };
 
+  /* ---------- Confirmação própria (substitui o confirm() do navegador) ---------- */
+  let cfLast = null, cfOk = null;
+  document.addEventListener('click', (ev) => {
+    const el = ev.target.closest && ev.target.closest('[onclick]');
+    cfLast = el ? { el, code: el.getAttribute('onclick') } : null;
+  }, true);
+  window.confirm = function (msg) {
+    msg = String(msg || '');
+    if (cfOk === msg) { cfOk = null; return true; }
+    const src = cfLast; if (!src) return false;
+    const old = document.getElementById('pro-cf'); if (old) old.remove();
+    const bad = /apagar|remover|banir|sair|repor/i.test(msg);
+    const d = document.createElement('div'); d.id = 'pro-cf';
+    d.innerHTML = `<div class="cf-b" role="alertdialog" aria-modal="true"><span class="cf-i${bad ? ' bad' : ''}">${SV(bad ? '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9L17.5 7M10 11v5M14 11v5"/>' : '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8v.1"/>', 26)}</span><h3>${E(msg)}</h3><p>${bad ? 'Esta ação não pode ser desfeita.' : 'Queres continuar?'}</p><div class="cf-a"><button type="button" class="cf-n">Cancelar</button><button type="button" class="cf-y${bad ? ' bad' : ''}">Confirmar</button></div></div>`;
+    const close = () => d.remove();
+    d.addEventListener('click', (e) => { if (e.target === d) close(); });
+    d.querySelector('.cf-n').onclick = close;
+    d.querySelector('.cf-y').onclick = () => { close(); cfOk = msg; try { new Function(src.code).call(src.el); } catch (e) {} cfOk = null; };
+    document.body.appendChild(d);
+    return false;
+  };
+
   /* ---------- Observadores ---------- */
   let raf = 0;
   const app = document.getElementById('app');
