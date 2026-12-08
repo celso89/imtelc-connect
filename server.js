@@ -289,6 +289,17 @@ app.get('/api/audio/:id', auth, wrap(async (rq, rs) => {
   const b = m.data, r = /bytes=(\d*)-(\d*)/.exec(rq.headers.range || ''); rs.type(m.mime).set({ 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, max-age=3600' });
   if (r) { const s = +r[1] || 0, e = r[2] ? +r[2] : b.length - 1; return rs.status(206).set('Content-Range', `bytes ${s}-${e}/${b.length}`).send(b.subarray(s, e + 1)); } rs.send(b);
 }));
+// ---- Foto de capa (tabela media, mime capa/jpeg, sem expirar) ----
+app.post('/api/me/cover', auth, express.raw({ type: 'image/jpeg', limit: '500kb' }), wrap(async (rq, rs) => {
+  if (!Buffer.isBuffer(rq.body) || rq.body.length < 200) return err(rs, 400, 'Imagem vazia.');
+  await q("DELETE FROM media WHERE user_id=$1 AND mime='capa/jpeg'", [rq.u.id]);
+  await q("INSERT INTO media(user_id,mime,data,expires_at) VALUES($1,'capa/jpeg',$2,now()+interval '20 years')", [rq.u.id, rq.body]); rs.json({ ok: 1 });
+}));
+app.delete('/api/me/cover', auth, wrap(async (rq, rs) => { await q("DELETE FROM media WHERE user_id=$1 AND mime='capa/jpeg'", [rq.u.id]); rs.json({ ok: 1 }); }));
+app.get('/api/users/:id/cover', auth, wrap(async (rq, rs) => {
+  const [m] = /^\d+$/.test(rq.params.id) ? await q("SELECT data FROM media WHERE user_id=$1 AND mime='capa/jpeg' ORDER BY id DESC LIMIT 1", [+rq.params.id]) : []; if (!m) return rs.status(404).end();
+  rs.type('image/jpeg').set('Cache-Control', 'private, max-age=300').send(m.data);
+}));
 // ---- Estados (foto ou texto, 24 h) ----
 const img = (tb, c = 'image') => wrap(async (rq, rs) => { const [r] = await q(`SELECT ${c} AS image FROM ${tb} WHERE id=$1`, [rq.params.id]), m = r && /^data:(image\/\w+);base64,(.+)$/.exec(r.image || ''); if (!m) return rs.status(404).end(); rs.type(m[1]).set('Cache-Control', 'private, max-age=86400').send(Buffer.from(m[2], 'base64')); });
 const stImg = img('statuses');
