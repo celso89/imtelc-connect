@@ -823,8 +823,9 @@ ${e.body ? `<p>${E(e.body)}</p>` : ''}
   window.PRO_coverDel = function () {
     fetch('/api/me/cover', { method: 'DELETE', headers: { Authorization: 'Bearer ' + T } }).then(() => { PFV[ME.id] = Date.now(); render(); toast('Capa removida'); }).catch(() => {});
   };
-  const astApply = () => document.documentElement.classList.toggle('no-ast', lsg('pro-ast', '1') === '0');
-  window.PRO_ast = function (b) { const on = lsg('pro-ast', '1') === '1'; lss('pro-ast', on ? '0' : '1'); astApply(); const w = b && b.querySelector('.sw'); if (w) w.classList.toggle('on', !on); toast(on ? 'Assistente desativado' : 'Assistente ativado'); };
+  const astK = () => 'pro-ast:' + (typeof ME !== 'undefined' && ME ? ME.id : 0);
+  const astApply = () => document.documentElement.classList.toggle('no-ast', lsg(astK(), '1') === '0');
+  window.PRO_ast = function (b) { const on = lsg(astK(), '1') === '1'; lss(astK(), on ? '0' : '1'); astApply(); const w = b && b.querySelector('.sw'); if (w) w.classList.toggle('on', !on); toast(on ? 'Assistente desativado' : 'Assistente ativado'); };
   astApply();
   window.PRO_myProf = () => go('perfil', ME.id);
   function selfRow() {
@@ -832,7 +833,7 @@ ${e.body ? `<p>${E(e.body)}</p>` : ''}
     const h = $q('#app .shd h2'); if (!h || h.textContent.trim() !== 'Configurações') return;
     const first = $q('#app .sg'); if (!first) return;
     const g = document.createElement('div'); g.className = 'sg'; g.id = 'pro-self';
-    g.innerHTML = `<button class="sr" onclick="PRO_myProf()"><span class="ic">${SV('<circle cx="12" cy="8" r="3.8"/><path d="M4.5 20a7.5 7.5 0 0115 0"/>', 20)}</span><span class="tx"><b>Ver o meu perfil</b><small>Como as outras pessoas te veem</small></span>${chev}</button><button class="sr" onclick="PRO_ast(this)"><span class="ic">${SV('<path d="M12 3.5l1.9 5 5 1.9-5 1.9-1.9 5-1.9-5-5-1.9 5-1.9zM18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>', 20)}</span><span class="tx"><b>Assistente</b><small>Botão de ajuda flutuante</small></span><span class="sw${lsg('pro-ast', '1') === '1' ? ' on' : ''}"></span></button>`;
+    g.innerHTML = `<button class="sr" onclick="PRO_myProf()"><span class="ic">${SV('<circle cx="12" cy="8" r="3.8"/><path d="M4.5 20a7.5 7.5 0 0115 0"/>', 20)}</span><span class="tx"><b>Ver o meu perfil</b><small>Como as outras pessoas te veem</small></span>${chev}</button><button class="sr" onclick="PRO_ast(this)"><span class="ic">${SV('<path d="M12 3.5l1.9 5 5 1.9-5 1.9-1.9 5-1.9-5-5-1.9 5-1.9zM18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>', 20)}</span><span class="tx"><b>Assistente</b><small>Botão de ajuda flutuante</small></span><span class="sw${lsg(astK(), '1') === '1' ? ' on' : ''}"></span></button>`;
     first.after(g);
   }
   window.profView = function (id) {
@@ -884,7 +885,7 @@ ${own || can() ? '' : '<p class="warn">Estás castigado: não podes enviar mensa
   if (app) {
     new MutationObserver(() => {
       if (raf) return;
-      raf = requestAnimationFrame(() => { raf = 0; scan(); selfRow(); drawTyp(); settingsExtra(); voButton(); voPaint(); links(); friendReq(); lookRows(); ntfRows(); syncTok(); clRows(); pinMarks(); paintList(); });
+      raf = requestAnimationFrame(() => { raf = 0; scan(); astApply(); selfRow(); drawTyp(); settingsExtra(); voButton(); voPaint(); links(); friendReq(); lookRows(); ntfRows(); syncTok(); clRows(); pinMarks(); paintList(); });
     }).observe(app, { childList: true, subtree: true });
   }
   document.addEventListener('scroll', (e) => { if (e.target && e.target.id === 'chatbox') paintDown(); }, true);
