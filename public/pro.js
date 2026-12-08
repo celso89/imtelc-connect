@@ -718,6 +718,51 @@ ${r(`PRO_clHide('${key}')`, CL_EYEX, hi ? 'Mostrar na lista' : 'Ocultar', hi ? '
 <div class="sep"><b>${USERS.length - 1}</b> membros</div><div id="pl">${plist()}</div>`;
   };
 
+
+  /* ======================================================================
+     Eventos: cartões com data em destaque, contagem e "Próximo evento"
+     ====================================================================== */
+  const MON = (d) => d.toLocaleString('pt-PT', { month: 'short' }).replace('.', '').toUpperCase();
+  function evKind(t) {
+    const s = String(t || '');
+    if (/^📢\s*Comunicado:\s*/.test(s)) return ['Comunicado', s.replace(/^📢\s*Comunicado:\s*/, '')];
+    if (/^🎯\s*Atividade:\s*/.test(s)) return ['Atividade', s.replace(/^🎯\s*Atividade:\s*/, '')];
+    return ['Evento', s];
+  }
+  function evCount(e) {
+    if (!e.starts_at) return null;
+    const t = new Date(e.starts_at), now = new Date(), ms = t - now;
+    if (ms < -36e5 * 3) return ['Terminado', 'past'];
+    if (ms <= 0) return ['A decorrer', 'live'];
+    const sd = new Date(now.getFullYear(), now.getMonth(), now.getDate()), td = new Date(t.getFullYear(), t.getMonth(), t.getDate());
+    const dd = Math.round((td - sd) / 864e5);
+    if (dd === 0) return ['Hoje · ' + t.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' }), 'soon'];
+    if (dd === 1) return ['Amanhã', 'soon'];
+    return ['Em ' + dd + ' dias', dd <= 7 ? 'soon' : 'fut'];
+  }
+  function evCard(e, big) {
+    const au = USERS.find((u) => u.id === e.user_id) || { name: e.author || 'IMTELC', foto: '' };
+    const [kind, title] = evKind(e.title), cd = evCount(e), d = e.starts_at ? new Date(e.starts_at) : null;
+    const badge = d ? `<div class="ev2-d"><b>${d.getDate()}</b><span>${MON(d)}</span></div>` : '';
+    const media = e.has_img
+      ? `<div class="ev2-m"><img src="/api/events/${e.id}/img?t=${T}" alt="" loading="lazy">${badge}<span class="ev2-k">${kind}</span></div>`
+      : `<div class="ev2-m ph k-${kind.toLowerCase()}">${badge || `<div class="ev2-d ic">${SV('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>', 24)}</div>`}<span class="ev2-k">${kind}</span></div>`;
+    return `<article class="card ev ev2${big ? ' big' : ''}${cd && cd[1] === 'past' ? ' past' : ''}" id="ev${e.id}">${media}
+<div class="ev2-b"><h3>${E(title)}</h3>
+${d ? `<div class="ev2-w">${SV('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', 15)}<span>${E(d.toLocaleString('pt-PT', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</span>${cd ? `<em class="ev2-c ${cd[1]}">${E(cd[0])}</em>` : ''}</div>` : ''}
+${e.body ? `<p>${E(e.body)}</p>` : ''}
+<div class="ev2-a">${avatar({ ...au, name: e.author || au.name, id: 0 })}<span><b>${E(e.author || 'IMTELC')}</b><small>${E(evRole(e.author_role))} · ${E(dayLab(e.created_at))}</small></span></div>
+<div class="evf"><button type="button" id="lk${e.id}" class="lk${e.liked ? ' on' : ''}" aria-pressed="${!!e.liked}" aria-label="Gostar" onclick="evLike(${e.id})">${ico('heart', 20)}<b>${e.likes || 0}</b></button>${isMod() ? `<button type="button" class="ev2-x" onclick="evDel(${e.id})" aria-label="Apagar evento">${SV('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', 19)}</button>` : ''}</div></div></article>`;
+  }
+  window.eventsView = function () {
+    const now = Date.now(), up = EV.filter((e) => e.starts_at && new Date(e.starts_at) > now - 36e5 * 3).sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at));
+    const rest = EV.filter((e) => !up.includes(e));
+    const hd = `<div class="row" style="justify-content:space-between;align-items:center"><h2>Eventos</h2>${isMod() ? `<button type="button" class="ev2-n" onclick="evNew()">${SV('<path d="M12 5v14M5 12h14"/>', 16)}Novo</button>` : ''}</div>`;
+    if (!EV.length) return hd + `<div class="fd-em">${SV('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>', 34)}<b>Ainda sem eventos</b><span>Quando a escola publicar algo, aparece aqui.</span></div>`;
+    const sec = (t, a) => a.length ? `<div class="pp-h"><span>${t}</span><em>${a.length}</em></div>` : '';
+    return hd + (up.length ? `<div class="pp-h"><span>Próximo evento</span></div>${evCard(up[0], true)}${up.length > 1 ? sec('A seguir', up.slice(1)) + up.slice(1).map((e) => evCard(e)).join('') : ''}` : '') + (rest.length ? sec(up.length ? 'Publicações anteriores' : 'Publicações', rest) + rest.map((e) => evCard(e)).join('') : '');
+  };
+
   /* ---------- Observadores ---------- */
   let raf = 0;
   const app = document.getElementById('app');
