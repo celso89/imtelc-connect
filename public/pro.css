@@ -1000,3 +1000,35 @@ html[data-ts="dots"] .tk[data-s="1"]::before, html[data-ts="dots"] .tk[data-s="2
 .shr-more { margin-top: 12px; background: none; border: 0; color: var(--v2); font: 600 14px var(--ff, inherit); cursor: pointer; }
 #qr-save { display: none !important; }
 body:has(#modal.on) #pro-fl, body:has(#modal.on) #pro-flp { display: none; }
+
+/* ---- saudação e guia ---- */
+.au-top .au-sub { margin: 6px 0 0; font: 500 14px var(--ff, inherit); letter-spacing: 0; text-transform: none; color: var(--m); }
+#pro-hi { width: max-content; white-space: nowrap; position: fixed; z-index: 70; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 14px); transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 10px 18px 10px 10px; border-radius: 22px; background: var(--card); color: var(--t); box-shadow: 0 16px 40px -10px rgba(0,0,0,.35), 0 0 0 1px var(--l); animation: hiIn .45s cubic-bezier(.2,.9,.3,1.15) both; max-width: calc(100% - 28px); }
+#pro-hi.out { opacity: 0; transform: translate(-50%, -14px); transition: opacity .4s, transform .4s; }
+#pro-hi .hi-i { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: linear-gradient(135deg, var(--v2), var(--o)); flex: none; }
+#pro-hi b { display: block; font-size: 16px; letter-spacing: -.01em; } #pro-hi small { color: var(--m); font-size: 12.5px; }
+@keyframes hiIn { from { opacity: 0; transform: translate(-50%, -20px) scale(.94); } }
+#pro-tour { position: fixed; z-index: 65; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom, 0px) + var(--pro-nav) + 12px); padding: 0 12px; pointer-events: none; }
+html[data-nav] #pro-tour { bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); }
+html[data-nav="left"] #pro-tour { padding-left: 84px; } html[data-nav="right"] #pro-tour { padding-right: 84px; }
+#pro-tour .tr-c { pointer-events: auto; max-width: 480px; margin: 0 auto; padding: 16px; border-radius: 26px; background: var(--card); color: var(--t); box-shadow: 0 26px 60px -14px rgba(0,0,0,.5), 0 0 0 1px var(--l); animation: trIn .35s cubic-bezier(.2,.9,.3,1.1) both; }
+@keyframes trIn { from { opacity: 0; transform: translateY(18px) scale(.97); } }
+.tr-h { display: flex; align-items: center; gap: 10px; }
+.tr-av { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: linear-gradient(135deg, var(--v2), var(--v)); box-shadow: 0 6px 14px -4px color-mix(in srgb, var(--v2) 70%, #000); flex: none; }
+.tr-h b { display: block; font-size: 14.5px; } .tr-h small { color: var(--m); font-size: 12px; }
+.tr-h > div { flex: 1; min-width: 0; }
+.tr-x { border: 0; background: none; color: var(--m); font: 600 13px var(--ff, inherit); padding: 8px 4px; cursor: pointer; }
+.tr-b { display: flex; gap: 14px; align-items: flex-start; margin: 12px 0 10px; }
+.tr-ic { flex: none; width: 62px; height: 62px; border-radius: 20px; display: grid; place-items: center; color: var(--v2); background: color-mix(in srgb, var(--v2) 12%, var(--card)); }
+.tr-b h3 { margin: 2px 0 4px; font-size: 18px; letter-spacing: -.02em; } .tr-b p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--m); }
+.tr-tip { display: flex; gap: 8px; align-items: flex-start; padding: 9px 12px; border-radius: 14px; background: color-mix(in srgb, var(--m) 9%, var(--card)); font-size: 12.5px; line-height: 1.4; }
+.tr-tip svg { flex: none; color: #e0a526; margin-top: 1px; }
+.tr-f { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+.tr-d { flex: 1; display: flex; gap: 5px; } .tr-d i { height: 5px; width: 8px; border-radius: 3px; background: var(--l); transition: width .25s, background .25s; } .tr-d i.ok { background: color-mix(in srgb, var(--v2) 45%, var(--l)); } .tr-d i.on { width: 22px; background: var(--v2); }
+.tr-f button { height: 44px; border: 0; border-radius: 22px; font: 700 14px var(--ff, inherit); cursor: pointer; }
+.tr-bk { padding: 0 14px; background: color-mix(in srgb, var(--m) 14%, transparent); color: var(--t); }
+.tr-nx { padding: 0 20px; display: inline-flex; align-items: center; gap: 6px; color: #fff; background: linear-gradient(135deg, var(--v2), var(--v)); box-shadow: 0 10px 20px -10px color-mix(in srgb, var(--v2) 85%, #000); }
+#nav button.tour-hl { position: relative; z-index: 66; color: var(--v2) !important; animation: trPulse 1.4s ease-in-out infinite; }
+#nav button.tour-hl::after { content: ""; position: absolute; inset: 6px 10px; border-radius: 14px; border: 2px solid var(--v2); pointer-events: none; }
+@keyframes trPulse { 50% { background: color-mix(in srgb, var(--v2) 14%, transparent) !important; } }
+@media (prefers-reduced-motion: reduce) { #pro-hi, #pro-tour .tr-c, #nav button.tour-hl { animation: none; } }
