@@ -803,7 +803,7 @@ ${e.body ? `<p>${E(e.body)}</p>` : ''}
     if (u.rel === 'recebido') return `<button type="button" class="pf-rel go" onclick="friend(${u.id})">${SV('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 16)}Aceitar pedido</button>`;
     return `<button type="button" class="pf-rel go" onclick="friend(${u.id})">${SV(UP, 16)}Adicionar amigo</button>`;
   }
-  const PFV = {};
+  const PFV = {}; window.PRO_pfv = PFV;
   window.PRO_cover = function (inp) {
     const f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
     const im = new Image(), url = URL.createObjectURL(f);
@@ -843,7 +843,7 @@ ${e.body ? `<p>${E(e.body)}</p>` : ''}
     const g = PFG[pfHash(u.name) % PFG.length], tag = u.owner ? 'Fundador' : u.role === 'admin' ? 'Admin' : u.role === 'mod' ? 'Moderador' : '';
     const tg = (u.estados || []).map((e) => `<span class="pf-t">${E(e)}</span>`).join('');
     return `<div class="pf">
-<div class="pf-cv" style="background:linear-gradient(135deg,${g[0]},${g[1]})"><img class="pf-ci" alt="" src="/api/users/${u.id}/cover?t=${encodeURIComponent(T)}&v=${PFV[u.id] || 0}" onload="this.parentNode.classList.add('has')" onerror="this.remove()"><button type="button" class="pf-bk" onclick="${own ? "go('perfil')" : "go('pessoas')"}" aria-label="Voltar">${SV('<path d="M15 5l-7 7 7 7"/>', 22)}</button>${own ? `<label class="pf-cam" aria-label="Mudar foto de capa">${SV('<path d="M4 8h3l1.5-2.5h7L17 8h3v11H4zM12 16.5a3.3 3.3 0 100-6.6 3.3 3.3 0 000 6.6z"/>', 19)}<span>Capa</span><input type="file" accept="image/*" hidden onchange="PRO_cover(this)"></label><button type="button" class="pf-cx" onclick="PRO_coverDel()" aria-label="Remover capa">${SV('<path d="M5 5l14 14M19 5L5 19"/>', 17)}</button>` : ''}</div>
+<div class="pf-cv" style="background:linear-gradient(135deg,${g[0]},${g[1]})"><img class="pf-ci" alt="" src="/api/users/${u.id}/cover?t=${encodeURIComponent(T)}&v=${PFV[u.id] || 0}" onload="this.parentNode.classList.add('has')" onerror="this.remove()"><button type="button" class="pf-bk" onclick="${own ? "go('perfil')" : "go('pessoas')"}" aria-label="Voltar">${SV('<path d="M15 5l-7 7 7 7"/>', 22)}</button></div>
 <div class="pf-hero"><div class="pf-av">${avatar(u)}</div>
 <h2>${E(u.name)}${tag ? `<em>${tag}</em>` : ''}</h2>
 <p class="pf-st${u.estado ? '' : ' no'}">${u.estado ? E(u.estado) : 'Sem estado'}</p>
