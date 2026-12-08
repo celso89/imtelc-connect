@@ -803,25 +803,54 @@ ${e.body ? `<p>${E(e.body)}</p>` : ''}
     if (u.rel === 'recebido') return `<button type="button" class="pf-rel go" onclick="friend(${u.id})">${SV('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 16)}Aceitar pedido</button>`;
     return `<button type="button" class="pf-rel go" onclick="friend(${u.id})">${SV(UP, 16)}Adicionar amigo</button>`;
   }
+  const PFV = {};
+  window.PRO_cover = function (inp) {
+    const f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
+    const im = new Image(), url = URL.createObjectURL(f);
+    im.onload = () => {
+      const W = 1200, H = 460, c = document.createElement('canvas'); c.width = W; c.height = H;
+      const r = Math.max(W / im.width, H / im.height), w = im.width * r, h = im.height * r;
+      c.getContext('2d').drawImage(im, (W - w) / 2, (H - h) / 2, w, h); URL.revokeObjectURL(url);
+      c.toBlob((bl) => {
+        if (!bl) return toast('Imagem inválida');
+        fetch('/api/me/cover', { method: 'POST', headers: { Authorization: 'Bearer ' + T, 'Content-Type': 'image/jpeg' }, body: bl })
+          .then((x) => { if (!x.ok) throw new Error(); PFV[ME.id] = Date.now(); render(); toast('Capa atualizada'); })
+          .catch(() => toast('Não foi possível guardar a capa'));
+      }, 'image/jpeg', 0.82);
+    };
+    im.onerror = () => toast('Imagem inválida'); im.src = url;
+  };
+  window.PRO_coverDel = function () {
+    fetch('/api/me/cover', { method: 'DELETE', headers: { Authorization: 'Bearer ' + T } }).then(() => { PFV[ME.id] = Date.now(); render(); toast('Capa removida'); }).catch(() => {});
+  };
+  window.PRO_myProf = () => go('perfil', ME.id);
+  function selfRow() {
+    if (typeof V === 'undefined' || V !== 'perfil' || P || document.getElementById('pro-self')) return;
+    const h = $q('#app .shd h2'); if (!h || h.textContent.trim() !== 'Configurações') return;
+    const first = $q('#app .sg'); if (!first) return;
+    const g = document.createElement('div'); g.className = 'sg'; g.id = 'pro-self';
+    g.innerHTML = `<button class="sr" onclick="PRO_myProf()"><span class="ic">${SV('<circle cx="12" cy="8" r="3.8"/><path d="M4.5 20a7.5 7.5 0 0115 0"/>', 20)}</span><span class="tx"><b>Ver o meu perfil</b><small>Como as outras pessoas te veem</small></span>${chev}</button>`;
+    first.after(g);
+  }
   window.profView = function (id) {
-    const own = !id || id === ME.id;
-    if (own) return pv0.apply(this, arguments);
-    const u = USERS.find((x) => x.id === id); if (!u) return pv0.apply(this, arguments);
+    const own = !!id && id === ME.id;
+    if (!id) return pv0.apply(this, arguments);
+    const u = own ? { ...ME, ...(USERS.find((x) => x.id === id) || {}) } : USERS.find((x) => x.id === id); if (!u) return pv0.apply(this, arguments);
     const g = PFG[pfHash(u.name) % PFG.length], tag = u.owner ? 'Fundador' : u.role === 'admin' ? 'Admin' : u.role === 'mod' ? 'Moderador' : '';
     const tg = (u.estados || []).map((e) => `<span class="pf-t">${E(e)}</span>`).join('');
     return `<div class="pf">
-<div class="pf-cv" style="background:linear-gradient(135deg,${g[0]},${g[1]})"><button type="button" class="pf-bk" onclick="go('pessoas')" aria-label="Voltar">${SV('<path d="M15 5l-7 7 7 7"/>', 22)}</button></div>
+<div class="pf-cv" style="background:linear-gradient(135deg,${g[0]},${g[1]})"><img class="pf-ci" alt="" src="/api/users/${u.id}/cover?t=${encodeURIComponent(T)}&v=${PFV[u.id] || 0}" onload="this.parentNode.classList.add('has')" onerror="this.remove()"><button type="button" class="pf-bk" onclick="${own ? "go('perfil')" : "go('pessoas')"}" aria-label="Voltar">${SV('<path d="M15 5l-7 7 7 7"/>', 22)}</button>${own ? `<label class="pf-cam" aria-label="Mudar foto de capa">${SV('<path d="M4 8h3l1.5-2.5h7L17 8h3v11H4zM12 16.5a3.3 3.3 0 100-6.6 3.3 3.3 0 000 6.6z"/>', 19)}<span>Capa</span><input type="file" accept="image/*" hidden onchange="PRO_cover(this)"></label><button type="button" class="pf-cx" onclick="PRO_coverDel()" aria-label="Remover capa">${SV('<path d="M5 5l14 14M19 5L5 19"/>', 17)}</button>` : ''}</div>
 <div class="pf-hero"><div class="pf-av">${avatar(u)}</div>
 <h2>${E(u.name)}${tag ? `<em>${tag}</em>` : ''}</h2>
 <p class="pf-st${u.estado ? '' : ' no'}">${u.estado ? E(u.estado) : 'Sem estado'}</p>
-<div class="pf-ac">${can() ? `<button type="button" class="pf-msg" onclick="openChat(${u.id})">${SV('<path d="M4 5h16v11H10l-4 4v-4H4z"/>', 19)}Enviar mensagem</button>` : ''}<button type="button" class="pf-ic${u.liked ? ' on' : ''}" onclick="like(${u.id})" aria-label="Gostar">${SV('<path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z"/>', 21)}</button><button type="button" class="pf-ic" onclick="share('${E(u.name).replace(/'/g, '')}')" aria-label="Partilhar perfil">${SV('<circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="M8.2 10.8l7.6-4M8.2 13.2l7.6 4"/>', 20)}</button></div>
-<div class="pf-r">${pfRel(u)}</div></div>
+<div class="pf-ac">${own ? `<button type="button" class="pf-msg" onclick="go('perfil');IS_set('perfil')">${SV('<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>', 19)}Editar perfil</button>` : ''}${own ? '' : can() ? `<button type="button" class="pf-msg" onclick="openChat(${u.id})">${SV('<path d="M4 5h16v11H10l-4 4v-4H4z"/>', 19)}Enviar mensagem</button>` : ''}${own ? '' : `<button type="button" class="pf-ic${u.liked ? ' on' : ''}" onclick="like(${u.id})" aria-label="Gostar">${SV('<path d="M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z"/>', 21)}</button><button type="button" class="pf-ic" onclick="share('${E(u.name).replace(/'/g, '')}')" aria-label="Partilhar perfil">${SV('<circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="M8.2 10.8l7.6-4M8.2 13.2l7.6 4"/>', 20)}</button>`}</div>
+<div class="pf-r">${own ? '' : pfRel(u)}</div></div>
 <div class="pf-stats"><div><b>${u.classe}ª</b><span>Classe</span></div><div><b>${E(u.sala || '-')}</b><span>Sala</span></div><div><b>${u.likes || 0}</b><span>Curtidas</span></div></div>
 <div class="card pf-c"><h3>Sobre</h3><p>${u.bio ? E(u.bio) : '<span class="mu">Sem descrição.</span>'}</p>
 <div class="pf-i"><span>${SV('<path d="M3 9l9-4 9 4-9 4zM7 11v5c0 1.2 2.2 2.5 5 2.5s5-1.3 5-2.5v-5"/>', 18)}</span><div><small>Curso</small><b>${E(u.curso)}</b></div></div>
 <div class="pf-i"><span>${SV('<circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0114 0"/>', 18)}</span><div><small>Género</small><b>${u.genero === 'F' ? 'Feminino' : 'Masculino'}</b></div></div></div>
 ${tg ? `<div class="card pf-c"><h3>Como se descreve</h3><div class="pf-ts">${tg}</div></div>` : ''}
-${can() ? '' : '<p class="warn">Estás castigado: não podes enviar mensagens.</p>'}</div>`;
+${own || can() ? '' : '<p class="warn">Estás castigado: não podes enviar mensagens.</p>'}</div>`;
   };
 
   /* ---------- Confirmação própria (substitui o confirm() do navegador) ---------- */
@@ -852,7 +881,7 @@ ${can() ? '' : '<p class="warn">Estás castigado: não podes enviar mensagens.</
   if (app) {
     new MutationObserver(() => {
       if (raf) return;
-      raf = requestAnimationFrame(() => { raf = 0; scan(); drawTyp(); settingsExtra(); voButton(); voPaint(); links(); friendReq(); lookRows(); ntfRows(); syncTok(); clRows(); pinMarks(); paintList(); });
+      raf = requestAnimationFrame(() => { raf = 0; scan(); selfRow(); drawTyp(); settingsExtra(); voButton(); voPaint(); links(); friendReq(); lookRows(); ntfRows(); syncTok(); clRows(); pinMarks(); paintList(); });
     }).observe(app, { childList: true, subtree: true });
   }
   document.addEventListener('scroll', (e) => { if (e.target && e.target.id === 'chatbox') paintDown(); }, true);
