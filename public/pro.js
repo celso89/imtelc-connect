@@ -696,10 +696,11 @@ ${r(`PRO_clHide('${key}')`, CL_EYEX, hi ? 'Mostrar na lista' : 'Ocultar', hi ? '
   function ppCard(u) {
     const tag = u.owner ? 'Fundador' : u.role === 'admin' ? 'Admin' : u.role === 'mod' ? 'Moderador' : '';
     const ex = (u.estados || []).slice(0, 2).map((e) => `<span class="pp-g">${E(e)}</span>`).join('');
-    const rb = u.rel === 'amigos' ? `<span class="pp-ok">${SV('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 16)}Amigos</span>`
+    const MSG = '<path d="M4 5h16v11H10l-4 4v-4H4z"/>', UP = '<circle cx="10" cy="8" r="3.5"/><path d="M3.5 19a6.5 6.5 0 0113 0M18 8v6M15 11h6"/>';
+    const rb = u.rel === 'amigos' ? `<button type="button" class="pp-r" onclick="openChat(${u.id})" aria-label="Enviar mensagem">${SV(MSG, 20)}</button>`
       : u.rel === 'enviado' ? `<span class="pp-wt">${SV('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', 15)}Enviado</span>`
-      : u.rel === 'recebido' ? `<button type="button" class="pp-b ok" onclick="friend(${u.id})">Aceitar</button>`
-      : `<button type="button" class="pp-b" onclick="friend(${u.id})">${SV('<path d="M12 5v14M5 12h14"/>', 15)}Amizade</button>`;
+      : u.rel === 'recebido' ? `<button type="button" class="pp-b ok" onclick="friend(${u.id})">${SV('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 15)}Aceitar</button><button type="button" class="pp-r ghost" onclick="reject(${u.id})" aria-label="Recusar">${SV('<path d="M6 6l12 12M18 6L6 18"/>', 18)}</button>`
+      : `<button type="button" class="pp-b" onclick="friend(${u.id})">${SV(UP, 16)}Adicionar</button>`;
     return `<div class="card pp"><div class="row pp-m" onclick="go('perfil',${u.id})">${avatar(u)}<div class="pp-t"><b>${E(u.name)}${tag ? `<em>${tag}</em>` : ''}</b><small>${E(u.curso)} · ${u.classe}ª · sala ${E(u.sala || '-')}</small>${u.estado ? `<span class="pp-s">${E(u.estado)}</span>` : ''}${ex ? `<span class="pp-gs">${ex}</span>` : ''}</div><span class="pp-a" onclick="event.stopPropagation()">${rb}</span></div></div>`;
   }
   window.plist = function () {
