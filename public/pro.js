@@ -517,7 +517,15 @@
     ['white', 'Branco', 'Fundo branco, limpo', ['#ffffff', '#f4f4f5', '#a3203f']],
     ['black', 'Preto', 'Fundo preto puro', ['#000000', '#141414', '#e08aa0']],
     ['bw', 'Preto e branco', 'Só tons de cinzento', ['#f2f2f2', '#ffffff', '#1a1a1a']],
+    ['ocean', 'Oceano', 'Azul fresco e claro', ['#eef5fc', '#ffffff', '#1f6fd1']],
+    ['forest', 'Floresta', 'Verde suave e natural', ['#eff7f1', '#ffffff', '#1f8a52']],
+    ['violet', 'Violeta', 'Roxo moderno', ['#f5f0fc', '#ffffff', '#7a3fd1']],
+    ['sunset', 'Pôr do sol', 'Laranja quente', ['#fdf3ec', '#ffffff', '#e2602a']],
+    ['rose', 'Rosa', 'Rosa elegante', ['#fdf0f4', '#ffffff', '#d6336c']],
+    ['night', 'Meia-noite', 'Escuro em azul profundo', ['#0b1220', '#141d33', '#6ea8ff']],
   ];
+  const PDARK = ['black', 'night'], PLIGHT = ['white', 'bw', 'ocean', 'forest', 'violet', 'sunset', 'rose'];
+  const PMETA = { black: '#000000', bw: '#1a1a1a', ocean: '#1f6fd1', forest: '#1f8a52', violet: '#7a3fd1', sunset: '#e2602a', rose: '#d6336c', night: '#0b1220' };
   const PF = [
     ['orig', 'Original', ''],
     ['sys', 'Sistema', 'system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif'],
@@ -532,7 +540,7 @@
     const r = document.documentElement, pt = lsg('pro-pt', 'orig'), pf = lsg('pro-pf', 'mod');
     if (pt === 'orig') r.removeAttribute('data-pt'); else r.setAttribute('data-pt', pt);
     const has = !!lsg('pro-pt', '');
-    const lg = !has ? null : pt === 'black' ? 'dark' : (pt === 'white' || pt === 'bw') ? 'light' : 'auto';
+    const lg = !has ? null : PDARK.includes(pt) ? 'dark' : PLIGHT.includes(pt) ? 'light' : 'auto';
     if (lg) lss('theme', lg);
     if (!lg) { /* mantém o tema anterior */ } else if (lg === 'auto') { r.removeAttribute('data-theme'); r.style.colorScheme = ''; } else { r.setAttribute('data-theme', lg); r.style.colorScheme = lg; }
     const f = PF.find((x) => x[0] === pf) || PF[0];
@@ -540,7 +548,7 @@
       r.setAttribute('data-pf', f[0]); r.style.setProperty('--ff', f[2]);
       if (f[3] && !document.getElementById('pf-' + f[0])) { const l = document.createElement('link'); l.id = 'pf-' + f[0]; l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=' + f[3] + '&display=swap'; document.head.appendChild(l); }
     }
-    const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = pt === 'black' ? '#000000' : pt === 'bw' ? '#1a1a1a' : '#7b1230';
+    const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = PMETA[pt] || '#7b1230';
   }
   window.PRO_look = function () {
     const pt = lsg('pro-pt', 'orig'), pf = lsg('pro-pf', 'mod');
