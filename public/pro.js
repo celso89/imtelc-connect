@@ -529,7 +529,7 @@
   const lsg = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
   const lss = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   function applyLook() {
-    const r = document.documentElement, pt = lsg('pro-pt', 'orig'), pf = lsg('pro-pf', 'orig');
+    const r = document.documentElement, pt = lsg('pro-pt', 'orig'), pf = lsg('pro-pf', 'mod');
     if (pt === 'orig') r.removeAttribute('data-pt'); else r.setAttribute('data-pt', pt);
     const has = !!lsg('pro-pt', '');
     const lg = !has ? null : pt === 'black' ? 'dark' : (pt === 'white' || pt === 'bw') ? 'light' : 'auto';
@@ -543,7 +543,7 @@
     const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = pt === 'black' ? '#000000' : pt === 'bw' ? '#1a1a1a' : '#7b1230';
   }
   window.PRO_look = function () {
-    const pt = lsg('pro-pt', 'orig'), pf = lsg('pro-pf', 'orig');
+    const pt = lsg('pro-pt', 'orig'), pf = lsg('pro-pf', 'mod');
     const sw = PT.map(([k, n, d, c]) => `<button type="button" class="lk-th${pt === k ? ' on' : ''}" onclick="PRO_setPt('${k}')" aria-pressed="${pt === k}"><span class="lk-pv" style="background:${c[0]}"><i style="background:${c[1]}"></i><i style="background:${c[1]};width:55%"></i><em style="background:${c[2]}"></em></span><b>${n}</b><small>${d}</small></button>`).join('');
     const fs = PF.map(([k, n, ff]) => `<button type="button" class="lk-fr${pf === k ? ' on' : ''}" onclick="PRO_setPf('${k}')" aria-pressed="${pf === k}"><span class="lk-aa" style="${ff ? 'font-family:' + ff : ''}">Aa</span><span class="lk-fn" style="${ff ? 'font-family:' + ff : ''}"><b>${n}</b><small>Olá, tudo bem? 0123456789</small></span>${pf === k ? SV('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 20) : ''}</button>`).join('');
     mbox.innerHTML = `<div class="shx"><div class="grip"></div><h3 class="om-t">Aparência</h3><div class="lk-k">Tema</div><div class="lk-g">${sw}</div><div class="lk-k">Fonte</div><div class="lk-fl">${fs}</div></div>`;
