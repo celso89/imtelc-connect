@@ -720,14 +720,16 @@ ${r(`PRO_clHide('${key}')`, CL_EYEX, hi ? 'Mostrar na lista' : 'Ocultar', hi ? '
 
 
   /* ======================================================================
-     Eventos: cartões com data em destaque, contagem e "Próximo evento"
+     Eventos: sectores em carrossel (Eventos · Atividades · Comunicados)
      ====================================================================== */
   const MON = (d) => d.toLocaleString('pt-PT', { month: 'short' }).replace('.', '').toUpperCase();
+  const CAL = '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>';
+  const EVI = { Eventos: CAL, Atividades: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>', Comunicados: '<path d="M4 10v4h3l7 4V6L7 10zM18 9a4 4 0 010 6"/>' };
   function evKind(t) {
     const s = String(t || '');
-    if (/^📢\s*Comunicado:\s*/.test(s)) return ['Comunicado', s.replace(/^📢\s*Comunicado:\s*/, '')];
-    if (/^🎯\s*Atividade:\s*/.test(s)) return ['Atividade', s.replace(/^🎯\s*Atividade:\s*/, '')];
-    return ['Evento', s];
+    if (/^📢\s*Comunicado:\s*/.test(s)) return ['Comunicados', s.replace(/^📢\s*Comunicado:\s*/, '')];
+    if (/^🎯\s*Atividade:\s*/.test(s)) return ['Atividades', s.replace(/^🎯\s*Atividade:\s*/, '')];
+    return ['Eventos', s];
   }
   function evCount(e) {
     if (!e.starts_at) return null;
@@ -740,28 +742,52 @@ ${r(`PRO_clHide('${key}')`, CL_EYEX, hi ? 'Mostrar na lista' : 'Ocultar', hi ? '
     if (dd === 1) return ['Amanhã', 'soon'];
     return ['Em ' + dd + ' dias', dd <= 7 ? 'soon' : 'fut'];
   }
-  function evCard(e, big) {
-    const au = USERS.find((u) => u.id === e.user_id) || { name: e.author || 'IMTELC', foto: '' };
+  const evWhenL = (d) => d.toLocaleString('pt-PT', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  function evCard(e) {
     const [kind, title] = evKind(e.title), cd = evCount(e), d = e.starts_at ? new Date(e.starts_at) : null;
-    const badge = d ? `<div class="ev2-d"><b>${d.getDate()}</b><span>${MON(d)}</span></div>` : '';
-    const media = e.has_img
-      ? `<div class="ev2-m"><img src="/api/events/${e.id}/img?t=${T}" alt="" loading="lazy">${badge}<span class="ev2-k">${kind}</span></div>`
-      : `<div class="ev2-m ph k-${kind.toLowerCase()}">${badge || `<div class="ev2-d ic">${SV('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>', 24)}</div>`}<span class="ev2-k">${kind}</span></div>`;
-    return `<article class="card ev ev2${big ? ' big' : ''}${cd && cd[1] === 'past' ? ' past' : ''}" id="ev${e.id}">${media}
-<div class="ev2-b"><h3>${E(title)}</h3>
-${d ? `<div class="ev2-w">${SV('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', 15)}<span>${E(d.toLocaleString('pt-PT', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</span>${cd ? `<em class="ev2-c ${cd[1]}">${E(cd[0])}</em>` : ''}</div>` : ''}
-${e.body ? `<p>${E(e.body)}</p>` : ''}
-<div class="ev2-a">${avatar({ ...au, name: e.author || au.name, id: 0 })}<span><b>${E(e.author || 'IMTELC')}</b><small>${E(evRole(e.author_role))} · ${E(dayLab(e.created_at))}</small></span></div>
-<div class="evf"><button type="button" id="lk${e.id}" class="lk${e.liked ? ' on' : ''}" aria-pressed="${!!e.liked}" aria-label="Gostar" onclick="evLike(${e.id})">${ico('heart', 20)}<b>${e.likes || 0}</b></button>${isMod() ? `<button type="button" class="ev2-x" onclick="evDel(${e.id})" aria-label="Apagar evento">${SV('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', 19)}</button>` : ''}</div></div></article>`;
+    const bg = e.has_img ? `<img class="ev3-i" src="/api/events/${e.id}/img?t=${T}" alt="" loading="lazy">` : `<div class="ev3-ph k-${kind.toLowerCase()}">${SV(EVI[kind], 54)}</div>`;
+    return `<article class="ev3${cd && cd[1] === 'past' ? ' past' : ''}" id="ev${e.id}" data-k="${kind}" onclick="PRO_evOpen(${e.id})">${bg}<div class="ev3-s"></div>
+<div class="ev3-top">${d ? `<div class="ev2-d"><b>${d.getDate()}</b><span>${MON(d)}</span></div>` : '<span></span>'}${cd ? `<em class="ev3-c ${cd[1]}">${E(cd[0])}</em>` : ''}</div>
+<div class="ev3-bt"><h3>${E(title)}</h3>${d ? `<div class="ev3-w">${SV('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', 14)}${E(evWhenL(d))}</div>` : ''}${e.body ? `<p>${E(e.body)}</p>` : ''}
+<div class="ev3-f"><span class="ev3-by">${E(e.author || 'IMTELC')}<small>${E(dayLab(e.created_at))}</small></span><button type="button" id="lk${e.id}" class="lk${e.liked ? ' on' : ''}" aria-pressed="${!!e.liked}" aria-label="Gostar" onclick="event.stopPropagation();evLike(${e.id})">${ico('heart', 18)}<b>${e.likes || 0}</b></button></div></div></article>`;
   }
+  const evOrder = (a) => a.slice().sort((x, y) => {
+    const now = Date.now(), fx = x.starts_at && new Date(x.starts_at) > now - 36e5 * 3, fy = y.starts_at && new Date(y.starts_at) > now - 36e5 * 3;
+    if (fx && fy) return new Date(x.starts_at) - new Date(y.starts_at); if (fx !== fy) return fx ? -1 : 1;
+    return new Date(y.created_at) - new Date(x.created_at);
+  });
   window.eventsView = function () {
-    const now = Date.now(), up = EV.filter((e) => e.starts_at && new Date(e.starts_at) > now - 36e5 * 3).sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at));
-    const rest = EV.filter((e) => !up.includes(e));
     const hd = `<div class="row" style="justify-content:space-between;align-items:center"><h2>Eventos</h2>${isMod() ? `<button type="button" class="ev2-n" onclick="evNew()">${SV('<path d="M12 5v14M5 12h14"/>', 16)}Novo</button>` : ''}</div>`;
-    if (!EV.length) return hd + `<div class="fd-em">${SV('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>', 34)}<b>Ainda sem eventos</b><span>Quando a escola publicar algo, aparece aqui.</span></div>`;
-    const sec = (t, a) => a.length ? `<div class="pp-h"><span>${t}</span><em>${a.length}</em></div>` : '';
-    return hd + (up.length ? `<div class="pp-h"><span>Próximo evento</span></div>${evCard(up[0], true)}${up.length > 1 ? sec('A seguir', up.slice(1)) + up.slice(1).map((e) => evCard(e)).join('') : ''}` : '') + (rest.length ? sec(up.length ? 'Publicações anteriores' : 'Publicações', rest) + rest.map((e) => evCard(e)).join('') : '');
+    if (!EV.length) return hd + `<div class="fd-em">${SV(CAL, 34)}<b>Ainda sem eventos</b><span>Quando a escola publicar algo, aparece aqui.</span></div>`;
+    const groups = { Eventos: [], Atividades: [], Comunicados: [] };
+    EV.forEach((e) => groups[evKind(e.title)[0]].push(e));
+    return hd + Object.keys(groups).filter((k) => groups[k].length).map((k) => {
+      const l = evOrder(groups[k]);
+      return `<section class="ev3-sec"><div class="ev3-h"><span class="ev3-hi k-${k.toLowerCase()}">${SV(EVI[k], 18)}</span><b>${k}</b><em>${l.length}</em></div><div class="ev3-car" data-n="${l.length}">${l.map(evCard).join('')}</div>${l.length > 1 ? `<div class="ev3-dots">${l.map((_, i) => `<i${i ? '' : ' class="on"'}></i>`).join('')}</div>` : ''}</section>`;
+    }).join('');
   };
+  document.addEventListener('scroll', (e) => {
+    const c = e.target; if (!c || !c.classList || !c.classList.contains('ev3-car')) return;
+    const f = c.firstElementChild; if (!f) return;
+    const i = Math.round(c.scrollLeft / (f.offsetWidth + 12)), dots = c.parentElement.querySelectorAll('.ev3-dots i');
+    dots.forEach((d, k) => d.classList.toggle('on', k === i));
+  }, true);
+  /* detalhe em ecrã inteiro */
+  window.PRO_evOpen = function (id) {
+    const e = EV.find((x) => x.id === id); if (!e) return;
+    const [kind, title] = evKind(e.title), d = e.starts_at ? new Date(e.starts_at) : null, cd = evCount(e);
+    const o = document.createElement('div'); o.id = 'pro-evd';
+    o.innerHTML = `<button type="button" class="evd-x" aria-label="Fechar" onclick="PRO_evClose()">${SV('<path d="M6 6l12 12M18 6L6 18"/>', 22)}</button>
+<div class="evd-sc">${e.has_img ? `<div class="evd-m"><img src="/api/events/${e.id}/img?t=${T}" alt=""></div>` : `<div class="evd-m ph k-${kind.toLowerCase()}">${SV(EVI[kind], 64)}</div>`}
+<div class="evd-b"><span class="evd-k">${SV(EVI[kind], 14)}${kind.slice(0, -1)}</span><h2>${E(title)}</h2>
+${d ? `<div class="evd-w">${SV(CAL, 17)}<span>${E(d.toLocaleString('pt-PT', { dateStyle: 'full', timeStyle: 'short' }))}</span>${cd ? `<em class="ev3-c ${cd[1]}">${E(cd[0])}</em>` : ''}</div>` : ''}
+${e.body ? `<p>${E(e.body)}</p>` : ''}
+<div class="evd-a">${avatar({ ...(USERS.find((u) => u.id === e.user_id) || { name: e.author || 'IMTELC' }), name: e.author || 'IMTELC', id: 0 })}<span><b>${E(e.author || 'IMTELC')}</b><small>${E(evRole(e.author_role))} · ${E(dayLab(e.created_at))}</small></span></div></div></div>
+<div class="evd-f"><button type="button" class="evd-l${e.liked ? ' on' : ''}" onclick="evLike(${e.id});setTimeout(()=>PRO_evdLike(${e.id}),0)">${ico('heart', 20)}<b>${e.likes || 0}</b><span>Gosto</span></button>${isMod() ? `<button type="button" class="evd-d" onclick="PRO_evClose();evDel(${e.id})" aria-label="Apagar">${SV('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', 20)}</button>` : ''}</div>`;
+    document.body.appendChild(o);
+  };
+  window.PRO_evdLike = (id) => { const e = EV.find((x) => x.id === id), b = document.querySelector('#pro-evd .evd-l'); if (!e || !b) return; b.classList.toggle('on', !!e.liked); b.querySelector('b').textContent = e.likes || 0; };
+  window.PRO_evClose = () => { const o = document.getElementById('pro-evd'); if (o) { o.classList.add('out'); setTimeout(() => o.remove(), 200); } };
 
   /* ---------- Observadores ---------- */
   let raf = 0;
