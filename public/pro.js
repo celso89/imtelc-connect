@@ -417,8 +417,20 @@
     const b = $q('#pro-vo'), i = $q('#cm');
     if (b) { b.classList.toggle('on', voOn); b.setAttribute('aria-pressed', String(voOn)); }
     if (i) i.placeholder = voOn ? 'Visualização única…' : 'Mensagem';
+    voBanner();
+  }
+  function voBanner() {
+    const bar = $q('.cv .cin'); let bn = document.getElementById('pro-vobn');
+    if (voOn && bar && isDmNow()) {
+      if (bn) return;
+      bn = document.createElement('div'); bn.id = 'pro-vobn';
+      bn.innerHTML = `<i>${SV(ONCE, 18)}</i><span><b>Visualização única</b><small>Texto ou áudio · só abre uma vez</small></span><button type="button" aria-label="Desligar visualização única">${SV('<path d="M6 6l12 12M18 6L6 18"/>', 16)}</button>`;
+      bn.querySelector('button').onclick = () => voSet(false);
+      bar.before(bn);
+    } else if (bn) bn.remove();
   }
   function voButton() {
+    voBanner();
     const pill = $q('.cv .cpill');
     if (!pill) return;
     if (!isDmNow()) { const o = $q('#pro-vo'); if (o) o.remove(); return; }
@@ -427,7 +439,7 @@
     const b = document.createElement('button');
     b.type = 'button'; b.id = 'pro-vo'; b.className = 'ibt' + (voOn ? ' on' : ''); b.setAttribute('aria-label', 'Enviar em visualização única'); b.setAttribute('aria-pressed', String(voOn));
     b.innerHTML = SV(ONCE, 22);
-    b.onclick = () => { voSet(!voOn); toastS(voOn ? 'Visualização única ligada: só abre uma vez.' : 'Visualização única desligada.'); const i = $q('#cm'); if (i) i.focus(); };
+    b.onclick = () => { voSet(!voOn); const i = $q('#cm'); if (i) i.focus(); };
     pill.appendChild(b);
     const i = $q('#cm'); if (i && voOn) i.placeholder = 'Visualização única…';
   }
@@ -603,13 +615,87 @@
     b.querySelectorAll('.bw[data-id]').forEach((w) => { if (!set.has(+w.dataset.id)) return; const sm = w.querySelector('.bb > small'); if (sm && !sm.querySelector('.pmk')) sm.insertAdjacentHTML('afterbegin', `<span class="pmk" aria-label="Afixada">${SV(PIN, 11)}</span>`); });
   }
 
+
+  /* ======================================================================
+     Conversas: silenciar · arquivar · ocultar (guardado neste aparelho)
+     ====================================================================== */
+  const CL_BELL = '<path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15zM10 20a2 2 0 004 0"/>';
+  const CL_BELLX = '<path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15zM10 20a2 2 0 004 0"/><path d="M3 3l18 18"/>';
+  const CL_ARCH = '<rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 002 2h10a2 2 0 002-2V9M10 13h4"/>';
+  const CL_EYEX = '<path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.6"/><path d="M4 4l16 16"/>';
+  const CL_PIN = '<path d="M9 3h6l-1 6 3 3v2H7v-2l3-3zM12 14v7"/>';
+  let CLV = 'main', clSent = '';
+  const clKey = () => 'pro-cl:' + ((typeof ME !== 'undefined' && ME) ? ME.id : 0);
+  const clGet = () => { try { const d = JSON.parse(lsg(clKey(), '{}')); return { arch: d.arch || {}, hid: d.hid || {}, mute: d.mute || {} }; } catch (e) { return { arch: {}, hid: {}, mute: {} }; } };
+  const clSet = (d) => lss(clKey(), JSON.stringify(d));
+  const clTag = (k) => k === 'g' ? 'chat' : /^G\d+$/.test(k) ? 'g' + k.slice(1) : /^\d+$/.test(k) ? 'dm' + k : '';
+  function clSync() {
+    const n = NAT(); if (!n || !n.setMuted) return;
+    const d = clGet(), o = {}, now = Date.now();
+    Object.keys(d.mute).forEach((k) => { if (d.mute[k] > now && clTag(k)) o[clTag(k)] = d.mute[k]; });
+    Object.keys(d.hid).forEach((k) => { if (clTag(k)) o[clTag(k)] = 4e12; });
+    const j = JSON.stringify(o); if (j !== clSent) { clSent = j; safe(() => n.setMuted(j)); }
+  }
+  const clRefresh = () => { modal.classList.remove('on'); clSync(); safe(() => { if (V === 'chat' && C === null) render(); }); };
+  window.PRO_clArch = (k) => { const d = clGet(); if (d.arch[k] != null) { delete d.arch[k]; toastS('Conversa desarquivada.'); } else { d.arch[k] = Date.now() + 1000; toastS('Conversa arquivada.'); } clSet(d); if (CLV === 'arch' && !Object.keys(d.arch).length) CLV = 'main'; clRefresh(); };
+  window.PRO_clHide = (k) => { const d = clGet(); if (d.hid[k]) { delete d.hid[k]; toastS('Conversa visível outra vez.'); } else { d.hid[k] = 1; toastS('Conversa oculta. Está em "Ocultas".'); } clSet(d); if (CLV === 'hid' && !Object.keys(d.hid).length) CLV = 'main'; clRefresh(); };
+  window.PRO_clMute = (k, ms) => { const d = clGet(); if (!ms) { delete d.mute[k]; toastS('Som reativado.'); } else { d.mute[k] = Date.now() + ms; toastS('Conversa silenciada.'); } clSet(d); clRefresh(); };
+  window.PRO_clView = (v) => { CLV = v; safe(() => render()); };
+  window.PRO_clMuteMenu = (k, name) => {
+    const r = (ms, t, s) => `<button type="button" class="act" onclick="PRO_clMute('${k}',${ms})"><span class="cl-i">${SV(CL_BELLX, 22)}</span><span>${t}${s ? `<small class="cl-s">${s}</small>` : ''}</span></button>`;
+    mbox.innerHTML = `<div class="shx"><div class="grip"></div><h3 class="om-t">Silenciar · ${E(name || 'Conversa')}</h3>${r(8 * 36e5, '8 horas')}${r(7 * 864e5, '1 semana')}${r(4e12, 'Sempre', 'Até reativares')}</div>`;
+    modal.classList.add('on');
+  };
+  const cc = window.ConnectChat;
+  if (cc && cc.pinMenu) {
+    const pm0 = cc.pinMenu;
+    cc.pinMenu = function (key, name) {
+      key = String(key);
+      if (!/^(g|G\d+|\d+)$/.test(key)) return pm0.apply(this, arguments);
+      const d = clGet(), pin = cc.isPinned(key), mu = (d.mute[key] || 0) > Date.now(), ar = d.arch[key] != null, hi = !!d.hid[key];
+      const r = (on, ic, t, s) => `<button type="button" class="act" onclick="${on}"><span class="cl-i">${SV(ic, 22)}</span><span>${t}${s ? `<small class="cl-s">${s}</small>` : ''}</span></button>`;
+      mbox.innerHTML = `<div class="shx"><div class="grip"></div><h3 class="om-t">${E(name || 'Conversa')}</h3>
+${r(`ConnectChat.pin('${key}')`, CL_PIN, pin ? 'Desafixar' : 'Afixar no topo')}
+${mu ? r(`PRO_clMute('${key}',0)`, CL_BELL, 'Reativar som') : r(`PRO_clMuteMenu('${key}',${JSON.stringify(name || '').replace(/"/g, '&quot;')})`, CL_BELLX, 'Silenciar', 'Sem notificações nem som')}
+${r(`PRO_clArch('${key}')`, CL_ARCH, ar ? 'Desarquivar' : 'Arquivar', ar ? '' : 'Volta sozinha quando chegar mensagem nova')}
+${r(`PRO_clHide('${key}')`, CL_EYEX, hi ? 'Mostrar na lista' : 'Ocultar', hi ? '' : 'Sai da lista e das notificações')}</div>`;
+      modal.classList.add('on');
+    };
+  }
+  function clRows() {
+    if (typeof V === 'undefined' || V !== 'chat' || C !== null) { return; }
+    const list = $q('#app .cl'); if (!list) return;
+    const d = clGet(), now = Date.now(); let na = 0, nh = 0;
+    list.querySelectorAll('.ci[data-cc-key]').forEach((r) => {
+      const k = r.dataset.ccKey, t = Date.parse(r.dataset.ccT) || 0;
+      const a = d.arch[k] != null && t <= d.arch[k], h = !!d.hid[k], m = (d.mute[k] || 0) > now;
+      if (h) nh++; else if (a) na++;
+      r.classList.toggle('pro-mute', m);
+      const b = r.querySelector('.r1 > b');
+      if (b) { const has = b.querySelector('.pro-bm'); if (m && !has) b.insertAdjacentHTML('beforeend', `<i class="pro-bm" aria-label="Silenciada">${SV(CL_BELLX, 13)}</i>`); else if (!m && has) has.remove(); }
+      const gone = CLV === 'main' ? (a || h) : CLV === 'arch' ? !(a && !h) : !h;
+      r.classList.toggle('pro-gone', gone);
+    });
+    if (CLV !== 'main' && !(CLV === 'arch' ? na : nh)) CLV = 'main';
+    let bar = document.getElementById('pro-clh');
+    const html = CLV === 'main'
+      ? ((na || nh) ? `${na ? `<button type="button" class="cl-chip" onclick="PRO_clView('arch')">${SV(CL_ARCH, 16)}<span>Arquivadas</span><em>${na}</em></button>` : ''}${nh ? `<button type="button" class="cl-chip" onclick="PRO_clView('hid')">${SV(CL_EYEX, 16)}<span>Ocultas</span><em>${nh}</em></button>` : ''}` : '')
+      : `<button type="button" class="cl-back" onclick="PRO_clView('main')">${SV('<path d="M15 5l-7 7 7 7"/>', 18)}<span>${CLV === 'arch' ? 'Arquivadas' : 'Ocultas'}</span></button><small class="cl-hint">Pressiona numa conversa para a repor</small>`;
+    if (!html) { if (bar) bar.remove(); return; }
+    if (!bar) { bar = document.createElement('div'); bar.id = 'pro-clh'; list.before(bar); }
+    if (bar.dataset.k !== CLV + na + '/' + nh) { bar.innerHTML = html; bar.dataset.k = CLV + na + '/' + nh; }
+    const rows = [...list.querySelectorAll('.ci:not(.pro-gone)')];
+    let em = document.getElementById('pro-cl-em'); if (!rows.length && CLV === 'main') { if (!em) list.insertAdjacentHTML('afterend', '<p class="em" id="pro-cl-em">Todas as conversas estão arquivadas ou ocultas.</p>'); } else if (em) em.remove();
+  }
+  setInterval(clSync, 5000);
+
   /* ---------- Observadores ---------- */
   let raf = 0;
   const app = document.getElementById('app');
   if (app) {
     new MutationObserver(() => {
       if (raf) return;
-      raf = requestAnimationFrame(() => { raf = 0; scan(); drawTyp(); settingsExtra(); voButton(); voPaint(); links(); friendReq(); lookRows(); ntfRows(); syncTok(); pinMarks(); paintList(); });
+      raf = requestAnimationFrame(() => { raf = 0; scan(); drawTyp(); settingsExtra(); voButton(); voPaint(); links(); friendReq(); lookRows(); ntfRows(); syncTok(); clRows(); pinMarks(); paintList(); });
     }).observe(app, { childList: true, subtree: true });
   }
   document.addEventListener('scroll', (e) => { if (e.target && e.target.id === 'chatbox') paintDown(); }, true);
