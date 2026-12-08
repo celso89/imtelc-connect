@@ -830,3 +830,5 @@ html[data-pt="black"] .pf-hero, html[data-pt="black"] .pf-stats div, html[data-p
 .pf-cam { position: absolute; z-index: 2; right: 12px; bottom: 12px; height: 36px; padding: 0 14px 0 11px; border-radius: 18px; display: flex; align-items: center; gap: 7px; color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; background: rgba(0,0,0,.38); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 .pf-cx { display: none; position: absolute; z-index: 2; right: 12px; top: 12px; width: 34px; height: 34px; border: 0; border-radius: 50%; place-items: center; color: #fff; background: rgba(0,0,0,.38); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 .pf-cv.has .pf-cx { display: grid; }
+
+html.no-ast button.imc-guia-fab, html.no-ast button.imc-guia-in-chat { display: none !important; }
