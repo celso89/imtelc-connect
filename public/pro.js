@@ -18,17 +18,17 @@
   window.authView = function () {
     const reg = A === 'reg';
     return `<div class="au">
- <div class="au-top"><img class="au-logo" src="/img/logo-grande.png" alt="Logótipo IMTELC"><h1>IMTELC<span>Connect</span></h1><p>Ensino médio · 10ª a 13ª classe</p></div>
+ <div class="au-top"><img class="au-logo" src="/img/logo-grande.png" alt="Logótipo IMTELC"><h1>IMTELC<span>Connect</span></h1><p>Ensino médio · 10ª a 13ª classe</p><h2 class="au-hi">${reg ? 'Cria a tua conta' : 'Bem-vindo de volta'}</h2></div>
  <div class="au-card">
   <div class="au-tabs" role="tablist"><button type="button" role="tab" class="${reg ? '' : 'on'}" onclick="A='login';ERR='';render()">Entrar</button><button type="button" role="tab" class="${reg ? 'on' : ''}" onclick="A='reg';ERR='';render()">Criar conta</button></div>
   ${ERR ? `<p class="warn" role="alert">${E(ERR)}</p>` : ''}
   <form onsubmit="event.preventDefault();doAuth();return false" autocomplete="on">
   ${reg ? '<label for="n">Nome completo</label><input id="n" maxlength="60" autocomplete="name">' : ''}
   <label for="us">Utilizador</label><input id="us" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20" autocomplete="username">
-  <label for="pw">Palavra-passe</label><input id="pw" type="password" autocomplete="${reg ? 'new-password' : 'current-password'}">
+  <label for="pw">Palavra-passe</label><div class="au-pw"><input id="pw" type="password" autocomplete="${reg ? 'new-password' : 'current-password'}"><button type="button" class="au-eye" onclick="PRO_eye(this)" aria-label="Mostrar palavra-passe">${SV('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>', 20)}</button></div>
   ${reg ? `<div class="au-row"><div><label for="g">Género</label><select id="g"><option value="M">Masculino</option><option value="F">Feminino</option></select></div><div><label for="c">Classe</label><select id="c">${opts(CL, 10, clab)}</select></div><div><label for="s">Sala</label><input id="s" maxlength="10"></div></div>
   <label for="cu">Curso</label><select id="cu">${opts(CUR)}</select><label>Como te descreves?</label><div class="au-chk">${chk()}</div>` : ''}
-  <button class="b au-go" type="submit">${reg ? 'Criar conta' : 'Entrar'}</button>
+  <button class="b au-go" type="submit">${reg ? 'Criar conta' : 'Entrar'}${SV('<path d="M5 12h14M13 6l6 6-6 6"/>', 20)}</button>
   </form>
  </div>
  ${reg ? '' : `<div class="au-feat"><div>${I.chat}Chats e grupos</div><div>${I.mic}Áudios</div><div>${I.eye}Estados 24 h</div></div>`}
@@ -887,13 +887,185 @@ ${own || can() ? '' : '<p class="warn">Estás castigado: não podes enviar mensa
     return false;
   };
 
+
+  /* ======================================================================
+     Layout e comportamento: barra (baixo · cima · lados · flutuante),
+     transições, deslizar para voltar, vibração, compacto
+     ====================================================================== */
+  const uk = (k) => 'pro-' + k + ':' + (typeof ME !== 'undefined' && ME ? ME.id : 0);
+  const LD = { nl: '1', pg: '1', sw: '1', vib: '0', cpt: '0' };
+  const lget = (k) => lsg(uk(k), LD[k]);
+  const NAVP = [
+    ['bottom', 'Em baixo', 'Padrão, ao alcance do polegar'],
+    ['top', 'Em cima', 'Fixa no topo do ecrã'],
+    ['left', 'Lado esquerdo', 'Coluna vertical'],
+    ['right', 'Lado direito', 'Coluna vertical'],
+    ['float', 'Flutuante', 'Botão que se move e abre o menu'],
+  ];
+  const navPos = () => { const v = lsg(uk('nav'), 'bottom'); return NAVP.some((x) => x[0] === v) ? v : 'bottom'; };
+  let lastKey = '';
+  function layoutApply() {
+    const r = document.documentElement, p = navPos();
+    if (p === 'bottom') r.removeAttribute('data-nav'); else r.setAttribute('data-nav', p);
+    r.classList.toggle('no-nl', lget('nl') === '0');
+    r.classList.toggle('cpt', lget('cpt') === '1');
+    r.classList.toggle('no-pg', lget('pg') === '0');
+    floatSync();
+    if (typeof V !== 'undefined' && ME && lget('pg') === '1') {
+      const key = V + '|' + (typeof P !== 'undefined' ? P : '') + '|' + (typeof C !== 'undefined' ? C : '');
+      if (lastKey && key !== lastKey && app) { app.classList.remove('pg-in'); void app.offsetWidth; app.classList.add('pg-in'); setTimeout(() => app && app.classList.remove('pg-in'), 320); }
+      lastKey = key;
+    }
+  }
+  window.PRO_navOpts = function () {
+    const p = navPos();
+    const o = NAVP.map(([k, n, d]) => `<button type="button" class="nv-o${p === k ? ' on' : ''}" onclick="PRO_setNav('${k}')" aria-pressed="${p === k}"><span class="nv-pv nv-${k}"><i></i><em></em></span><b>${n}</b><small>${d}</small></button>`).join('');
+    mbox.innerHTML = `<div class="shx"><div class="grip"></div><h3 class="om-t">Barra de navegação</h3><div class="nv-g">${o}</div></div>`;
+    modal.classList.add('on');
+  };
+  window.PRO_setNav = (k) => { lss(uk('nav'), k); layoutApply(); PRO_navOpts(); const v = document.querySelector('#pro-lay .val'); if (v) v.textContent = (NAVP.find((x) => x[0] === k) || NAVP[0])[1] + ' ›'; };
+  window.PRO_tog = function (k, b) { const on = lget(k) === '1'; lss(uk(k), on ? '0' : '1'); layoutApply(); const w = b && b.querySelector('.sw'); if (w) w.classList.toggle('on', !on); };
+  function layRows() {
+    if (typeof V === 'undefined' || V !== 'perfil' || (typeof P !== 'undefined' && P) || document.getElementById('pro-lay')) return;
+    const h = $q('#app .shd h2'); if (!h || h.textContent.trim() !== 'Configurações') return;
+    const anchor = document.getElementById('pro-self') || $q('#app .sg'); if (!anchor) return;
+    const tg = (k, ic, t, d) => `<button class="sr" onclick="PRO_tog('${k}',this)"><span class="ic">${SV(ic, 20)}</span><span class="tx"><b>${t}</b><small>${d}</small></span><span class="sw${lget(k) === '1' ? ' on' : ''}"></span></button>`;
+    const g = document.createElement('div'); g.className = 'sg'; g.id = 'pro-lay';
+    g.innerHTML = `<button class="sr" onclick="PRO_navOpts()"><span class="ic">${SV('<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 15h17"/>', 20)}</span><span class="tx"><b>Barra de navegação</b><small>Em baixo, em cima, lados ou flutuante</small></span><span class="val">${(NAVP.find((x) => x[0] === navPos()) || NAVP[0])[1]} ›</span></button>`
+      + `<button class="sr" onclick="PRO_chatStyle()"><span class="ic">${SV('<path d="M5 5h14v10H10l-5 4z"/>', 20)}</span><span class="tx"><b>Estilo das conversas</b><small>Balões e vistos</small></span><span class="val cs">${(BS.find((x) => x[0] === bsGet()) || BS[0])[1]} ›</span></button>`
+      + tg('nl', '<path d="M5 7h14M5 12h14M5 17h9"/>', 'Nomes na barra', 'Mostrar o texto por baixo dos ícones')
+      + tg('pg', '<path d="M4 12h12M11 6l6 6-6 6"/>', 'Transições entre páginas', 'Animação suave ao mudar de ecrã')
+      + tg('sw', '<path d="M15 5l-7 7 7 7"/>', 'Deslizar para voltar', 'Desliza a partir da margem esquerda')
+      + tg('vib', '<rect x="8" y="3.5" width="8" height="17" rx="2"/><path d="M4 8v8M20 8v8"/>', 'Vibração ao tocar', 'Resposta tátil nos botões')
+      + tg('cpt', '<path d="M5 7h14M5 12h14M5 17h14"/>', 'Modo compacto', 'Listas e cartões mais juntos');
+    anchor.after(g);
+  }
+  /* botão flutuante */
+  let flOpen = false;
+  const flPos = () => { try { return JSON.parse(lsg(uk('flp'), '')) || { s: 'r', y: 0.62 }; } catch (e) { return { s: 'r', y: 0.62 }; } };
+  function flPlace(f) {
+    const p = flPos(), h = window.innerHeight, w = window.innerWidth, y = Math.min(Math.max(p.y * h, 70), h - 90);
+    f.style.top = y + 'px'; f.style.bottom = 'auto'; f.style.left = p.s === 'l' ? '10px' : 'auto'; f.style.right = p.s === 'r' ? '10px' : 'auto';
+  }
+  function flClose() { flOpen = false; const x = document.getElementById('pro-flp'); if (x) x.remove(); const f = document.getElementById('pro-fl'); if (f) f.classList.remove('on'); }
+  function flMenu(f) {
+    flClose(); flOpen = true; f.classList.add('on');
+    const bs = [...document.querySelectorAll('#nav > button')]; if (!bs.length) return;
+    const m = document.createElement('div'); m.id = 'pro-flp';
+    m.innerHTML = bs.map((b, i) => `<button type="button" data-i="${i}" class="${b.classList.contains('on') ? 'on' : ''}">${b.innerHTML}</button>`).join('');
+    const r = f.getBoundingClientRect(), left = r.left + r.width / 2 < window.innerWidth / 2;
+    m.style.cssText = `${left ? 'left:10px' : 'right:10px'};${r.top > window.innerHeight / 2 ? 'bottom:' + (window.innerHeight - r.top + 10) + 'px' : 'top:' + (r.bottom + 10) + 'px'}`;
+    m.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; const t = bs[+b.dataset.i]; flClose(); if (t) t.click(); });
+    document.body.appendChild(m);
+  }
+  function floatSync() {
+    const on = navPos() === 'float' && ME && document.querySelector('#nav > button');
+    let f = document.getElementById('pro-fl');
+    if (!on) { if (f) { f.remove(); flClose(); } return; }
+    if (!f) {
+      f = document.createElement('button'); f.id = 'pro-fl'; f.type = 'button'; f.setAttribute('aria-label', 'Menu de navegação');
+      f.innerHTML = SV('<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>', 24) + '<b></b>';
+      document.body.appendChild(f); flPlace(f);
+      let sx = 0, sy = 0, ox = 0, oy = 0, mv = false, id = null;
+      f.addEventListener('pointerdown', (e) => { id = e.pointerId; f.setPointerCapture(id); const r = f.getBoundingClientRect(); sx = e.clientX; sy = e.clientY; ox = r.left; oy = r.top; mv = false; });
+      f.addEventListener('pointermove', (e) => {
+        if (id === null) return; const dx = e.clientX - sx, dy = e.clientY - sy;
+        if (!mv && Math.hypot(dx, dy) > 7) { mv = true; flClose(); f.classList.add('drag'); }
+        if (mv) { f.style.left = (ox + dx) + 'px'; f.style.top = (oy + dy) + 'px'; f.style.right = 'auto'; f.style.bottom = 'auto'; }
+      });
+      const up = () => {
+        if (id === null) return; id = null; f.classList.remove('drag');
+        if (!mv) { flOpen ? flClose() : flMenu(f); return; }
+        const r = f.getBoundingClientRect(); const s = r.left + r.width / 2 < window.innerWidth / 2 ? 'l' : 'r';
+        lss(uk('flp'), JSON.stringify({ s, y: Math.min(Math.max(r.top / window.innerHeight, 0.08), 0.85) })); flPlace(f);
+      };
+      f.addEventListener('pointerup', up); f.addEventListener('pointercancel', up);
+      document.addEventListener('pointerdown', (e) => { if (flOpen && !e.target.closest('#pro-flp,#pro-fl')) flClose(); }, true);
+    }
+    let n = 0; document.querySelectorAll('#nav .bd').forEach((b) => { n += parseInt(b.textContent, 10) || 0; });
+    const bd = f.querySelector('b'); if (bd) bd.textContent = n ? (n > 99 ? '99+' : n) : '';
+  }
+  /* deslizar para voltar + vibração */
+  (function () {
+    let x0 = null, y0 = 0, t0 = 0;
+    document.addEventListener('touchstart', (e) => { const t = e.touches[0]; if (e.touches.length === 1 && t.clientX < 26 && ME && lget('sw') === '1') { x0 = t.clientX; y0 = t.clientY; t0 = Date.now(); } else x0 = null; }, { passive: true });
+    document.addEventListener('touchend', (e) => {
+      if (x0 === null) return; const t = e.changedTouches[0], dx = t.clientX - x0, dy = Math.abs(t.clientY - y0); x0 = null;
+      if (dx < 80 || dy > 60 || Date.now() - t0 > 600) return;
+      const md = document.getElementById('modal'); if (md && md.classList.contains('on')) { md.classList.remove('on'); return; }
+      const bk = document.querySelector('#sv .bk, #app .ch .bk, #app .gv-back, #app .pf-bk, #app .head .bk'); if (bk) { bk.click(); return; }
+      if (typeof V !== 'undefined' && V === 'perfil' && typeof SS !== 'undefined') return;
+    }, { passive: true });
+    document.addEventListener('click', (e) => { if (lget('vib') === '1' && navigator.vibrate && e.target.closest && e.target.closest('button,.ci,.sr,a.b')) { try { navigator.vibrate(8); } catch (x) {} } }, true);
+  })();
+  window.PRO_eye = function (b) { const i = b.parentNode.querySelector('input'); if (!i) return; const show = i.type === 'password'; i.type = show ? 'text' : 'password'; b.classList.toggle('on', show); };
+
+
+  /* ---------- Estilo das conversas: balões e vistos ---------- */
+  const BS = [['soft', 'Suave', 'Padrão'], ['round', 'Redondo', 'Bem arredondado'], ['sharp', 'Reto', 'Cantos curtos'], ['flat', 'Plano', 'Cor sólida, sem sombra'], ['line', 'Contorno', 'As tuas em contorno']];
+  const TS = [['check', 'Clássico', 'Vistos ✓ ✓✓'], ['bold', 'Grosso', 'Vistos maiores'], ['dots', 'Pontos', 'Um ou dois pontos'], ['off', 'Sem vistos', 'Esconde os vistos']];
+  const bsGet = () => { const v = lsg(uk('bs'), 'soft'); return BS.some((x) => x[0] === v) ? v : 'soft'; };
+  const tsGet = () => { const v = lsg(uk('ts'), 'check'); return TS.some((x) => x[0] === v) ? v : 'check'; };
+  function chatStyleApply() {
+    const r = document.documentElement, b = bsGet(), t = tsGet();
+    if (b === 'soft') r.removeAttribute('data-bs'); else r.setAttribute('data-bs', b);
+    if (t === 'check') r.removeAttribute('data-ts'); else r.setAttribute('data-ts', t);
+  }
+  window.PRO_chatStyle = function () {
+    const b = bsGet(), t = tsGet();
+    const bb = BS.map(([k, n, d]) => `<button type="button" class="cs-o${b === k ? ' on' : ''}" onclick="PRO_setBs('${k}')" aria-pressed="${b === k}"><span class="cs-pv cs-${k}"><i>Olá!</i><u>Tudo bem?</u></span><b>${n}</b><small>${d}</small></button>`).join('');
+    const tt = TS.map(([k, n, d]) => `<button type="button" class="cs-o cs-t${t === k ? ' on' : ''}" onclick="PRO_setTs('${k}')" aria-pressed="${t === k}"><span class="cs-tp cst-${k}">${k === 'off' ? '' : '<em class="tk" data-s="0"></em><em class="tk" data-s="1"></em><em class="tk r" data-s="2"></em>'}</span><b>${n}</b><small>${d}</small></button>`).join('');
+    mbox.innerHTML = `<div class="shx"><div class="grip"></div><h3 class="om-t">Estilo das conversas</h3><div class="lk-k">Balões</div><div class="cs-g">${bb}</div><div class="lk-k">Vistos</div><div class="cs-g">${tt}</div></div>`;
+    modal.classList.add('on');
+  };
+  const TKS = ['<svg viewBox="0 0 18 11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5.8l3.2 3.2L11.5 1.8"/></svg>', '<svg viewBox="0 0 18 11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 5.8l3.2 3.2L10 1.8M6.5 5.8l3.2 3.2L16 1.8"/></svg>'];
+  function csTicks() { document.querySelectorAll('.cs-tp .tk').forEach((e) => { if (!e.firstChild) e.innerHTML = TKS[+e.dataset.s ? 1 : 0]; }); }
+  window.PRO_setBs = (k) => { lss(uk('bs'), k); chatStyleApply(); PRO_chatStyle(); csTicks(); const v = document.querySelector('#pro-lay .val.cs'); if (v) v.textContent = (BS.find((x) => x[0] === k) || BS[0])[1] + ' ›'; };
+  window.PRO_setTs = (k) => { lss(uk('ts'), k); chatStyleApply(); PRO_chatStyle(); csTicks(); };
+  const _cs0 = window.PRO_chatStyle; window.PRO_chatStyle = function () { _cs0(); csTicks(); };
+
+  /* ---------- Partilhar: QR em cartão, descarregar e redes ---------- */
+  window.PRO_cp = function (t, m) { try { navigator.clipboard.writeText(t).then(() => toast(m || 'Link copiado'), () => toast(t)); } catch (e) { toast(t); } };
+  window.PRO_qrDl = function () {
+    const cv = document.querySelector('#shr-q canvas'); if (!cv) return toast('A preparar o QR…');
+    cv.toBlob(async (blob) => {
+      const f = new File([blob], 'imtelc-connect-qr.png', { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], title: 'IMTELC Connect' }); return; } catch (e) { return; } }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'imtelc-connect-qr.png'; document.body.appendChild(a); a.click(); a.remove();
+    }, 'image/png');
+  };
+  try {
+    const _sh2 = share;
+    share = function (who) {
+      _sh2.apply(this, arguments);
+      const qr = document.getElementById('qr'); if (!qr) return;
+      const url = location.origin + '/', tx = encodeURIComponent((who ? 'Vê o perfil de ' + who + ' no ' : 'Junta-te ao ') + 'IMTELC Connect: '), u = encodeURIComponent(url);
+      const li = (c, ic, n, href, act) => `<${href ? 'a target="_blank" rel="noopener" href="' + href + '"' : 'button type="button" onclick="' + act + '"'} class="shr-i"><span style="background:${c}">${ic}</span><em>${n}</em></${href ? 'a' : 'button'}>`;
+      const T = (t) => `<b class="shr-t">${t}</b>`;
+      const items = [
+        li('#22c55e', SV('<path d="M4 20l1.2-4A8 8 0 118 18.8z"/><path d="M9 9c0 3 3 6 6 6l1-1.6-2-1-1 .8c-1-.4-2-1.4-2.4-2.4l.8-1-1-2z"/>', 24), 'WhatsApp', 'https://wa.me/?text=' + tx + u),
+        li('#1877f2', T('f'), 'Facebook', 'https://www.facebook.com/sharer/sharer.php?u=' + u),
+        li('linear-gradient(45deg,#f9a03f,#e1306c,#8a3ab9)', SV('<rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3.6"/><path d="M16.8 7.2h.01"/>', 24), 'Instagram', '', "PRO_cp('" + url + "','Link copiado. Cola-o no Instagram.')"),
+        li('#111', T('X'), 'X', 'https://twitter.com/intent/tweet?text=' + tx + '&url=' + u),
+        li('#2aabee', SV('<path d="M21 4L3 11l6 2 2 6 3-4 5 4z"/>', 24), 'Telegram', 'https://t.me/share/url?url=' + u + '&text=' + tx),
+        li('#0a66c2', T('in'), 'LinkedIn', 'https://www.linkedin.com/sharing/share-offsite/?url=' + u),
+        li('#0b0b0b', SV('<path d="M14 4v10.5a3.5 3.5 0 11-3.5-3.5M14 4c.3 2.2 1.8 3.6 4 3.8"/>', 24), 'TikTok', '', "PRO_cp('" + url + "','Link copiado. Cola-o no TikTok.')"),
+        li('#64748b', SV('<rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="M4 7.5l8 6 8-6"/>', 24), 'Email', 'mailto:?subject=IMTELC%20Connect&body=' + tx + u),
+        li('#10b981', SV('<path d="M5 5h14v10H10l-5 4z"/>', 24), 'SMS', 'sms:?&body=' + tx + u),
+      ].join('');
+      mbox.innerHTML = `<div class="shx shr"><div class="grip"></div><h3>Partilhar o IMTELC Connect</h3><p class="shr-s">Digitaliza o QR Code ou partilha o link com os teus colegas.</p><div class="shr-q" id="shr-q"></div><small class="shr-h">Aponta a câmara para abrir o site</small><button type="button" class="shr-dl" onclick="PRO_qrDl()">${SV('<path d="M12 4v11M7.5 10.5L12 15l4.500-4.500M5 19.500h14"/>', 20)}Descarregar QR Code</button><div class="shr-g">${items}</div><div class="shr-l"><span>${E(url)}</span><button type="button" onclick="PRO_cp('${url}')" aria-label="Copiar link">${SV('<rect x="9" y="9" width="10.5" height="10.5" rx="2.5"/><path d="M15 9V6.500A2 2 0 0013 4.500H6.500A2 2 0 004.500 6.500V13A2 2 0 006.500 15H9"/>', 20)}</button></div></div>`;
+      document.getElementById('shr-q').appendChild(qr);
+      const sv = document.getElementById('qr-save'); if (sv) sv.remove();
+      if (navigator.share) { const l = mbox.querySelector('.shr-l'); const b = document.createElement('button'); b.type = 'button'; b.className = 'shr-more'; b.textContent = 'Mais opções…'; b.onclick = () => navigator.share({ title: 'IMTELC Connect', url }).catch(() => {}); l.after(b); }
+    };
+  } catch (e) {}
   /* ---------- Observadores ---------- */
   let raf = 0;
   const app = document.getElementById('app');
   if (app) {
     new MutationObserver(() => {
       if (raf) return;
-      raf = requestAnimationFrame(() => { raf = 0; scan(); astApply(); selfRow(); drawTyp(); settingsExtra(); voButton(); voPaint(); links(); friendReq(); lookRows(); ntfRows(); syncTok(); clRows(); pinMarks(); paintList(); });
+      raf = requestAnimationFrame(() => { raf = 0; scan(); astApply(); layoutApply(); chatStyleApply(); layRows(); selfRow(); drawTyp(); settingsExtra(); voButton(); voPaint(); links(); friendReq(); lookRows(); ntfRows(); syncTok(); clRows(); pinMarks(); paintList(); });
     }).observe(app, { childList: true, subtree: true });
   }
   document.addEventListener('scroll', (e) => { if (e.target && e.target.id === 'chatbox') paintDown(); }, true);
