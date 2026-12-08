@@ -124,7 +124,7 @@
     const u = { ...ME, ...(USERS.find(x => x.id === ME.id) || {}) }, staff = ['direcao', 'admin'].includes(ME.role);
     return `<div class="shd"><h2>Configurações</h2></div>
 <div class="sg"><div class="sr scard info">${avatar({ ...u, id: 0 })}<span class="tx"><b style="font-size:18px">${esc(u.name)}</b>${u.bio ? `<small>${esc(u.bio)}</small>` : ''}<small>@${esc(ME.username)} · ${esc(roleLab())}</small></span></div></div>
-${grp(row('user', 'Conta', 'Perfil e palavra-passe', chev, "IS_set('conta')"), row('lock', 'Privacidade', 'Recibos de leitura e estados', chev, "IS_set('priv')"), row('chat', 'Conversas', 'Tema, fundo, tiques, tamanho da letra', chev, "IS_set('conv')"), row('bell', 'Notificações', 'Alertas neste dispositivo', chev, "IS_set('notif')"), row('db', 'Armazenamento e dados', 'Cache e espaço usado', chev, "IS_set('dados')"))}
+${grp(row('user', 'Conta', 'Dados e palavra-passe', chev, "IS_set('conta')"), row('lock', 'Privacidade', 'Recibos de leitura e estados', chev, "IS_set('priv')"), row('chat', 'Conversas', 'Tema, fundo, tiques, tamanho da letra', chev, "IS_set('conv')"), row('bell', 'Notificações', 'Alertas neste dispositivo', chev, "IS_set('notif')"), row('db', 'Armazenamento e dados', 'Cache e espaço usado', chev, "IS_set('dados')"))}
 ${staff ? stl('Gestão') + grp(row('school', 'Painel da Direção', 'Alunos, classes e comunicados', chev, 'IS_open&&IS_open()'), ME.role === 'admin' ? row('shield', 'Administração', 'Utilizadores, denúncias e ajustes', chev, 'IS_adminOpen&&IS_adminOpen()') : '') : ''}
 ${stl('Mais')}${grp(row('users', 'Convidar amigos', 'Partilha o IMTELC Connect', chev, 'share()'), row('help', 'Ajuda e informações', 'Regras, contactos e sobre a app', chev, "IS_set('ajuda')"))}
 ${grp(row('out', 'Terminar sessão', '', '', 'logout()', 'red'))}<p class="snote" style="text-align:center">IMTELC Connect · versão 2.0</p>`;
@@ -158,7 +158,7 @@ ${dir ? '' : `<div class="ep-card"><div class="ep-g"><div class="ep-f"><label fo
     '<p class="snote">Se desligares, os outros não sabem quando leste as mensagens e tu também não vês quando leram as tuas. Continuas a ver se foram entregues.</p>' + stl('Estados') +
     grp(row('eye', 'Quem vê os meus estados', 'Os teus estados de 24 horas', `<span class="val">${labelOf('svis')} ›</span>`, "IS_pick('svis')"), row('users', 'Confirmação de visualização', 'Mostrar quem viu os estados', sw(p.status_receipts), "IS_privTog('status_receipts')")) +
     '<p class="snote">Se desligares a confirmação, ninguém vê que viste os seus estados e tu também não vês quem viu os teus.</p>'; };
-  S.conta = () => head('Conta', 'home') + grp(row('user', 'Editar perfil', 'Nome, descrição, foto, classe', chev, "IS_set('perfil')")) + stl('Dados') +
+  S.conta = () => head('Conta', 'home') + stl('Dados') +
     grp(infoRow('info', 'Utilizador', '@' + esc(ME.username)), infoRow('shield', 'Função', esc(roleLab()))) + stl('Segurança') +
     grp(row('key', 'Alterar palavra-passe', 'Usa 6 ou mais caracteres', chev, 'IS_pwForm()'));
   S.conv = () => head('Conversas', 'home') + stl('Aspeto') +
