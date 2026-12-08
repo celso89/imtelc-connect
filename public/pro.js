@@ -18,7 +18,7 @@
   window.authView = function () {
     const reg = A === 'reg';
     return `<div class="au">
- <div class="au-top"><img class="au-logo" src="/img/logo-grande.png" alt="Logótipo IMTELC"><h1>IMTELC<span>Connect</span></h1><p>Ensino médio · 10ª a 13ª classe</p><h2 class="au-hi">${reg ? 'Cria a tua conta' : 'Bem-vindo de volta'}</h2></div>
+ <div class="au-top"><img class="au-logo" src="/img/logo-grande.png" alt="Logótipo IMTELC"><h1>IMTELC<span>Connect</span></h1><p>Ensino médio · 10ª a 13ª classe</p><h2 class="au-hi">${reg ? 'Cria a tua conta' : greet() + (lsg('pro-lastname', '') ? ', ' + E(lsg('pro-lastname', '')) : '')}</h2><p class="au-sub">${reg ? 'Junta-te à comunidade da escola.' : lsg('pro-lastname', '') ? 'Que bom ver-te de volta. Entra para continuar.' : 'Seja bem-vindo ao IMTELC Connect.'}</p></div>
  <div class="au-card">
   <div class="au-tabs" role="tablist"><button type="button" role="tab" class="${reg ? '' : 'on'}" onclick="A='login';ERR='';render()">Entrar</button><button type="button" role="tab" class="${reg ? 'on' : ''}" onclick="A='reg';ERR='';render()">Criar conta</button></div>
   ${ERR ? `<p class="warn" role="alert">${E(ERR)}</p>` : ''}
@@ -46,28 +46,28 @@
     d.innerHTML = `<div class="wl-in">
  <div class="wl-badge"><svg viewBox="0 0 96 96"><circle class="wl-ring" cx="48" cy="48" r="46"/><path class="wl-tick" d="M29 49l13 13 25-27"/></svg></div>
  <div class="wl-k">Conta criada</div>
- <h1>Bem-vindo${nome ? ', ' + E(nome) : ''}</h1>
- <p class="wl-p">A tua conta no IMTELC Connect está pronta. Faltam só três passos para começares.</p>
+ <h1>${greet()}${nome ? ', ' + E(nome) : ''}</h1>
+ <p class="wl-p">Seja muito bem-vindo ao IMTELC Connect. Eu sou o teu guia e vou mostrar-te, em menos de um minuto, como tudo funciona.</p>
  <div class="wl-steps">
-  <div class="wl-step"><span class="wl-n">01</span><div><b>Completa o perfil</b><span>Foto, bio e fundo de conversa.</span></div></div>
-  <div class="wl-step"><span class="wl-n">02</span><div><b>Entra na conversa</b><span>Chat geral, grupos e mensagens directas.</span></div></div>
-  <div class="wl-step"><span class="wl-n">03</span><div><b>Partilha estados</b><span>Fotos e textos que desaparecem em 24 h.</span></div></div>
+  <div class="wl-step"><span class="wl-n">01</span><div><b>Conversas</b><span>Chat geral, grupos e mensagens directas.</span></div></div>
+  <div class="wl-step"><span class="wl-n">02</span><div><b>Feed e estados</b><span>Publica e partilha momentos de 24 h.</span></div></div>
+  <div class="wl-step"><span class="wl-n">03</span><div><b>O teu perfil</b><span>Foto, capa, temas e muito mais.</span></div></div>
  </div>
- <button class="b wl-go" id="wl-perfil" type="button">Completar o meu perfil</button>
- <button class="wl-alt" id="wl-chat" type="button">Ir directo para as conversas</button>
+ <button class="b wl-go" id="wl-perfil" type="button">Começar o guia</button>
+ <button class="wl-alt" id="wl-chat" type="button">Agora não, obrigado</button>
  <div class="wl-meta">IMTELC CONNECT · ENSINO MÉDIO</div>
 </div>`;
     document.body.appendChild(d);
-    const close = (v) => { d.remove(); if (v) safe(() => go(v)); };
-    $q('#wl-perfil', d).onclick = () => close('perfil');
-    $q('#wl-chat', d).onclick = () => close('chat');
+    const close = (v) => { d.remove(); if (v) { lss('pro-tour:' + ME.id, '2'); setTimeout(() => startTour(0), 250); } else { lss('pro-tour:' + ME.id, 'done'); safe(() => go('chat')); } };
+    $q('#wl-perfil', d).onclick = () => close(true);
+    $q('#wl-chat', d).onclick = () => close(false);
   }
   const od = window.doAuth;
   if (typeof od === 'function') {
     window.doAuth = async function () {
       const reg = A === 'reg';
       const r = await od.apply(this, arguments);
-      if (reg && ME && !ERR) welcome();
+      if (reg && ME && !ERR) { lss('pro-tour:' + ME.id, '1'); wbDone = true; welcome(); }
       return r;
     };
   }
@@ -1059,13 +1059,63 @@ ${own || can() ? '' : '<p class="warn">Estás castigado: não podes enviar mensa
       if (navigator.share) { const l = mbox.querySelector('.shr-l'); const b = document.createElement('button'); b.type = 'button'; b.className = 'shr-more'; b.textContent = 'Mais opções…'; b.onclick = () => navigator.share({ title: 'IMTELC Connect', url }).catch(() => {}); l.after(b); }
     };
   } catch (e) {}
+
+  /* ======================================================================
+     Saudação por hora + guia para contas novas
+     ====================================================================== */
+  var wbDone = false, tourOn = false;
+  const greet = () => { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 19 ? 'Boa tarde' : 'Boa noite'; };
+  const firstName = () => String((ME && (ME.name || ME.username)) || '').trim().split(/\s+/)[0] || '';
+  function hiSync() {
+    if (!ME) return;
+    const n = firstName(); if (n && lsg('pro-lastname', '') !== n) lss('pro-lastname', n);
+    if (wbDone || tourOn || document.getElementById('pro-welcome')) return;
+    wbDone = true;
+    const st = lsg('pro-tour:' + ME.id, '');
+    if (st === '1') { welcome(); return; }
+    if (st === '2') { startTour(0); return; }
+    const h = new Date().getHours(), ic = h >= 6 && h < 18 ? '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4"/>' : '<path d="M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z"/>';
+    const d = document.createElement('div'); d.id = 'pro-hi'; d.setAttribute('role', 'status');
+    d.innerHTML = `<span class="hi-i">${SV(ic, 22)}</span><div><b>${greet()}${n ? ', ' + E(n) : ''}</b><small>Que bom ver-te de volta.</small></div>`;
+    document.body.appendChild(d); setTimeout(() => d.classList.add('out'), 3400); setTimeout(() => d.remove(), 3900);
+  }
+  const TOUR = [
+    { v: 'chat', n: 'chat', ic: '<path d="M5 5h14v10H10l-5 4z"/>', t: 'As tuas conversas', p: 'Aqui ficam o chat geral da escola, os grupos e as mensagens directas. Toca numa conversa para entrar e começa a falar.', tip: 'Mantém uma conversa premida para a fixar, arquivar ou silenciar.' },
+    { v: 'chat', n: '', ic: '<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0013 0M12 18v2.5"/>', t: 'Escrever, falar e reagir', p: 'Além de texto, podes gravar áudios, enviar fotos e stickers. Toca numa mensagem para responder, reagir ou reencaminhar.', tip: 'Na visualização única, a foto ou o áudio só se abre uma vez.' },
+    { v: 'feed', n: 'feed', ic: '<path d="M5 6h14M5 11h14M5 16h9"/>', t: 'O Feed e os estados', p: 'No Feed qualquer colega publica texto, gosta e comenta. Os estados são fotos ou textos que desaparecem passadas 24 horas.', tip: 'Toca no teu círculo no topo para publicar um estado.' },
+    { v: 'eventos', n: 'eventos', ic: '<rect x="4" y="5.5" width="16" height="14" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>', t: 'Eventos da escola', p: 'Comunicados, provas, passeios e festas ficam organizados por sectores. Desliza para os ver todos e marca os que te interessam.', tip: 'Os eventos novos aparecem com um aviso na barra.' },
+    { v: 'pessoas', n: 'pessoas', ic: '<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0111 0M16 6a3 3 0 010 5.6M17.5 14a5 5 0 013 5"/>', t: 'Encontra os teus colegas', p: 'Em Pessoas podes procurar alunos por nome ou classe, ver os perfis e adicionar amigos para falarem em privado.', tip: 'Gosta de um perfil para mostrares que o apreciaste.' },
+    { v: 'perfil', n: 'perfil', ic: '<circle cx="12" cy="8" r="3.8"/><path d="M4.5 20a7.5 7.5 0 0115 0"/>', t: 'O teu perfil e as opções', p: 'Em Configurações escolhes a tua foto e capa, o tema, a fonte, o estilo das conversas e até a posição da barra de navegação.', tip: 'Usa "Ver o meu perfil" para veres como os outros te veem.' },
+    { v: 'chat', n: '', ic: '<path d="M12 3.5l7 3v5.5c0 4.200-2.900 7.400-7 8.500-4.100-1.100-7-4.300-7-8.500V6.500z"/><path d="M9 12l2.200 2.200L15.500 10"/>', t: 'Respeito acima de tudo', p: 'O IMTELC Connect é a casa de todos. Trata os colegas com educação, não partilhes dados pessoais e denuncia o que te incomodar.', tip: 'Estás pronto! Bons estudos e boas conversas.' },
+  ];
+  function tourHl(n) {
+    document.querySelectorAll('#nav .tour-hl').forEach((x) => x.classList.remove('tour-hl'));
+    if (!n) return; const b = document.querySelector(`#nav > button[onclick*="'${n}'"]`); if (b) b.classList.add('tour-hl');
+  }
+  function tourEnd(done) {
+    tourOn = false; tourHl(''); const t = document.getElementById('pro-tour'); if (t) t.remove();
+    if (ME) lss('pro-tour:' + ME.id, 'done'); if (done) { safe(() => go('chat')); safe(() => toast('Tudo pronto! Bons estudos')); }
+  }
+  window.PRO_tourSkip = () => tourEnd(false);
+  window.startTour = function (i) {
+    if (!ME) return; tourOn = true; const st = TOUR[i]; if (!st) return tourEnd(true);
+    if (typeof V !== 'undefined' && V !== st.v) safe(() => go(st.v));
+    let t = document.getElementById('pro-tour'); if (!t) { t = document.createElement('div'); t.id = 'pro-tour'; t.setAttribute('role', 'dialog'); t.setAttribute('aria-label', 'Guia de boas-vindas'); document.body.appendChild(t); }
+    const last = i === TOUR.length - 1;
+    t.innerHTML = `<div class="tr-c" key="${i}">
+ <div class="tr-h"><span class="tr-av">${SV('<path d="M12 3.5l1.9 5 5 1.9-5 1.9-1.9 5-1.9-5-5-1.9 5-1.9z"/>', 22)}</span><div><b>Guia IMTELC</b><small>Passo ${i + 1} de ${TOUR.length}</small></div><button type="button" class="tr-x" onclick="PRO_tourSkip()">Saltar</button></div>
+ <div class="tr-b"><span class="tr-ic">${SV(st.ic, 34)}</span><div><h3>${st.t}</h3><p>${st.p}</p></div></div>
+ <div class="tr-tip">${SV('<path d="M12 4a5.500 5.500 0 00-3 10.100V16h6v-1.900A5.500 5.500 0 0012 4zM9.500 19h5"/>', 18)}<span>${st.tip}</span></div>
+ <div class="tr-f"><div class="tr-d">${TOUR.map((_, k) => `<i class="${k === i ? 'on' : k < i ? 'ok' : ''}"></i>`).join('')}</div>${i ? '<button type="button" class="tr-bk" onclick="startTour(' + (i - 1) + ')">Voltar</button>' : ''}<button type="button" class="tr-nx" onclick="startTour(${i + 1})">${last ? 'Concluir' : 'Seguinte'}${last ? '' : SV('<path d="M5 12h14M13 6l6 6-6 6"/>', 18)}</button></div></div>`;
+    tourHl(navPos() === 'float' ? '' : st.n);
+  };
   /* ---------- Observadores ---------- */
   let raf = 0;
   const app = document.getElementById('app');
   if (app) {
     new MutationObserver(() => {
       if (raf) return;
-      raf = requestAnimationFrame(() => { raf = 0; scan(); astApply(); layoutApply(); chatStyleApply(); layRows(); selfRow(); drawTyp(); settingsExtra(); voButton(); voPaint(); links(); friendReq(); lookRows(); ntfRows(); syncTok(); clRows(); pinMarks(); paintList(); });
+      raf = requestAnimationFrame(() => { raf = 0; scan(); astApply(); hiSync(); layoutApply(); chatStyleApply(); layRows(); selfRow(); drawTyp(); settingsExtra(); voButton(); voPaint(); links(); friendReq(); lookRows(); ntfRows(); syncTok(); clRows(); pinMarks(); paintList(); });
     }).observe(app, { childList: true, subtree: true });
   }
   document.addEventListener('scroll', (e) => { if (e.target && e.target.id === 'chatbox') paintDown(); }, true);
