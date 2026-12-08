@@ -643,3 +643,15 @@ html[data-pt="black"] #pl .card.pp { background: #121212; }
 .pp-ok, .pp-wt { padding: 6px 10px; font-size: 12px; }
 #app .pp-q input[type="search"], #app .pp-q input { border: 0 !important; background: transparent !important; box-shadow: none !important; border-radius: 0 !important; outline: 0 !important; }
 html #app .pp-q input:not([type=checkbox]):not([type=radio]):not(#cm) { border: 0 !important; background: transparent !important; box-shadow: none !important; border-radius: 0 !important; }
+
+/* Pessoas · botões */
+.pp-a { gap: 8px; align-items: center; }
+.pp-b { height: 38px; padding: 0 15px; border: 0; background: linear-gradient(135deg, var(--v2), var(--v)); color: #fff; box-shadow: 0 5px 14px color-mix(in srgb, var(--v2) 32%, transparent); transition: transform .12s, box-shadow .15s; }
+.pp-b.ok { background: linear-gradient(135deg, #2aa05b, #1c7a45); box-shadow: 0 5px 14px rgba(31,138,76,.3); }
+.pp-r { flex: none; width: 42px; height: 42px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer; color: #fff; background: linear-gradient(135deg, var(--v2), var(--v)); box-shadow: 0 5px 14px color-mix(in srgb, var(--v2) 32%, transparent); transition: transform .12s; }
+.pp-r.ghost { width: 38px; height: 38px; background: color-mix(in srgb, var(--m) 14%, transparent); color: var(--t); box-shadow: none; }
+.pp-r:active, .pp-b:active { transform: scale(.92); }
+.pp-wt { height: 34px; padding: 0 12px; }
+.pp-fl button { height: 38px; padding: 0 17px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+.pp-fl button:active { transform: scale(.94); }
+.pp-fl button.on { box-shadow: 0 5px 14px color-mix(in srgb, var(--v2) 32%, transparent); }
